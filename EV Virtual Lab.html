@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EV Virtual Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working engineering lab bench, calm and exact.
+   IDEA: a course lab portal, as in the reference screenshots: units sidebar, experiment tabs, toolbar.
+   PICTURE: the drag-and-drop schematic board, live wires with flowing dots once assembled.
+   COLOUR and TYPE: navy header, white cards, teal accent; Inter + JetBrains Mono for readouts.
+   LAYOUT: header, sidebar, experiment page (params | palette+board), stat cards, charts. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f5f9,#0b111d);--card:light-dark(#fff,#131b2b);--ink:light-dark(#0f1b2d,#e6ecf5);--mut:light-dark(#5b6b80,#94a3b8);--line:light-dark(#e2e8f0,#26324a);--soft:light-dark(#f6f8fb,#18223566);--nav:#0b2a5b;--teal:#0d9b9a;--tealbg:light-dark(#e6f7f6,#0d9b9a26);--blue:#1d6fe0;--amber:#d97706;--red:#dc2626;--green:#15a34a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:30;background:var(--nav);color:#fff;display:flex;align-items:center;gap:18px;padding:10px 18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
+.logo{width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,#14b8a6,#2563eb);display:grid;place-items:center;flex:none}
+.brand b{display:block;font-size:17px;letter-spacing:.02em}.brand small{display:block;font-size:12px;color:#b9c7e0}
+.nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#dbe5f6;text-decoration:none;font-size:14px;padding:8px 10px;border-radius:7px}
+.nav a:hover,.nav a.act{background:#ffffff1f;color:#fff}
+.srch{background:#ffffff14;border:1px solid #ffffff30;border-radius:8px;padding:8px 12px;width:220px;color:#fff;font-size:14px}
+.srch::placeholder{color:#b9c7e0}
+.menu{display:none;background:#ffffff1a;border:0;color:#fff;border-radius:8px;padding:8px 12px;min-height:40px}
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:calc(100vh - 60px)}
+.side{background:var(--card);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:60px;height:calc(100vh - 60px);overflow:auto}
+.side h6{margin:0 8px 10px;font-size:12px;color:var(--mut);font-weight:600}
+.unit{margin-bottom:8px}
+.uhd{display:flex;gap:10px;align-items:flex-start;width:100%;background:none;border:0;text-align:left;padding:8px;border-radius:8px;font-weight:600;font-size:14px}
+.uhd:hover{background:var(--soft)}
+.unum{width:22px;height:22px;border-radius:6px;color:#fff;display:grid;place-items:center;font-size:12px;flex:none;margin-top:1px}
+.ucnt{margin-left:auto;font-size:12px;color:var(--mut);font-weight:500}
+.elist{list-style:none;margin:2px 0 6px 14px;padding:0 0 0 10px;border-left:1px solid var(--line)}
+.elist a{display:flex;gap:8px;padding:6px 8px;border-radius:7px;color:var(--ink);text-decoration:none;font-size:13.5px}
+.elist a:hover{background:var(--soft)}.elist a.act{background:var(--tealbg);color:var(--teal);font-weight:600}
+.elist .n{color:var(--mut);font-family:"JetBrains Mono",monospace;font-size:12px;flex:none;width:28px;padding-top:1px}
+.elist .ok{margin-left:auto;color:var(--green)}
+main{padding:22px clamp(14px,2.4vw,32px) 60px}
+@media(max-width:900px){.top{position:static;gap:10px}.wrap{grid-template-columns:1fr}.side{display:none;position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}.side.open{display:block}.menu{display:block}.srch{width:100%;order:9}.nav{margin-left:0}}@media(max-width:600px){.brand small{display:none}.nav a{padding:6px 8px}}
+</style>
+<header class="top">
+  <button class="menu" id="menuBtn" aria-expanded="false">Units</button>
+  <a class="brand" href="#home">
+    <span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+    <span><b>EV VIRTUAL LAB</b><small>Electric Vehicle System Engineering – Drag-and-Drop Virtual Laboratory</small></span>
+  </a>
+  <nav class="nav" id="nav">
+    <a href="#home" data-n="home">Home</a>
+    <a href="#units" data-n="units">All Units</a>
+    <a href="#exp-1-1" data-n="exp">Experiments</a>
+    <a href="#about" data-n="about">About Laboratory</a>
+  </nav>
+  <input class="srch" id="srch" type="search" placeholder="Search experiments…" aria-label="Search experiments">
+</header>
+<div class="wrap">
+<aside class="side" id="side"><h6>COURSE UNITS</h6><div id="units"></div></aside>
+<style>
+.crumb{font-size:13px;color:var(--mut);margin-bottom:8px}.crumb a{color:var(--mut)}
+.ehead{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.ehead h1{font-size:clamp(22px,2.6vw,30px);line-height:1.15;margin:0;display:flex;gap:12px;align-items:center;text-wrap:balance}
+.code{font:600 14px "JetBrains Mono",monospace;background:var(--tealbg);color:var(--teal);padding:4px 9px;border-radius:7px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--mut);background:var(--card)}
+.chip.g{color:var(--green);border-color:#15a34a55;background:light-dark(#ecfdf3,#15a34a1a)}
+.eact{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;font-size:13.5px;font-weight:500;min-height:38px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--teal)}
+.btn.on{background:var(--tealbg);border-color:var(--teal);color:var(--teal)}
+.btn.go{background:var(--green);border-color:var(--green);color:#fff}
+.btn.pause{background:light-dark(#fff7e6,#d977061f);border-color:var(--amber);color:var(--amber)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 14px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 14px;font-weight:500;color:var(--mut);border-bottom:2px solid transparent;white-space:nowrap;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--teal)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px}
+.bar .sep{width:1px;height:26px;background:var(--line)}
+.bar label{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.bar select{border:1px solid var(--line);border-radius:7px;background:var(--card);padding:6px;font-size:14px}
+.clock{margin-left:auto;font:500 13px "JetBrains Mono",monospace;color:var(--teal);background:var(--tealbg);padding:6px 10px;border-radius:7px}
+.msg{margin:10px 0;padding:10px 14px;border-radius:10px;font-size:14px;border:1px solid}
+.msg.info{background:light-dark(#eef5ff,#1d6fe01a);border-color:#1d6fe040}
+.msg.ok{background:light-dark(#ecfdf3,#15a34a1a);border-color:#15a34a55;color:light-dark(#166534,#86efac)}
+.msg.err{background:light-dark(#fef2f2,#dc26261a);border-color:#dc262655;color:light-dark(#991b1b,#fca5a5)}
+.msg ul{margin:6px 0 0;padding-left:20px}
+.egrid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px}
+@media(max-width:1100px){.egrid{grid-template-columns:1fr}}
+.params{padding:14px}
+.params h4{margin:12px 0 6px;font-size:14px}.params h4:first-child{margin-top:0}
+.prm{margin-bottom:12px}
+.prm .r{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);gap:8px}
+.prm .r b{color:var(--ink);font:600 13px "JetBrains Mono",monospace;white-space:nowrap}
+.prm input[type=range]{width:100%;accent-color:var(--teal);height:28px}
+.prm select{width:100%;border:1px solid var(--line);border-radius:7px;background:var(--card);padding:8px;font-size:15px;margin-top:4px}
+.stage{padding:12px;display:flex;flex-direction:column;gap:10px}
+.pal-h{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pal{display:flex;flex-wrap:wrap;gap:8px}
+.pc{touch-action:none;user-select:none;-webkit-user-select:none;border:1.5px solid;border-radius:9px;padding:6px 11px;text-align:left;min-height:44px;cursor:grab;display:flex;flex-direction:column;justify-content:center;line-height:1.2;font-size:13.5px;font-weight:600}
+.pc small{font-weight:400;font-size:12px;opacity:.8}
+.pc.sel{box-shadow:0 0 0 3px var(--blue)}
+.board{position:relative;border:1px dashed var(--line);border-radius:10px;background:radial-gradient(circle,light-dark(#dfe6ef,#26324a) 1px,transparent 1.2px) 0 0/22px 22px}
+.board svg{display:block;width:100%;height:auto;touch-action:none;font-family:Inter,system-ui,sans-serif}
+.boardcap{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body.dragging,body.dragging *{cursor:grabbing!important}
+.ghost{position:fixed;left:0;top:0;z-index:99;pointer-events:none;padding:8px 12px;border-radius:9px;border:1.5px solid;font-weight:600;font-size:13px;box-shadow:0 8px 24px #0003}
+/* component colours */
+.c-g{--c:#16a34a;--f:light-dark(#dcfce7,#16a34a30)}.c-b{--c:#2563eb;--f:light-dark(#dbeafe,#2563eb30)}
+.c-y{--c:#ca8a04;--f:light-dark(#fef3c7,#ca8a0430)}.c-p{--c:#7c3aed;--f:light-dark(#ede9fe,#7c3aed30)}
+.c-o{--c:#ea580c;--f:light-dark(#ffedd5,#ea580c30)}.c-t{--c:#0d9488;--f:light-dark(#ccfbf1,#0d948830)}
+.c-pk{--c:#db2777;--f:light-dark(#fce7f3,#db277730)}.c-n{--c:#475569;--f:light-dark(#f1f5f9,#47556930)}
+.pc,.ghost{border-color:var(--c);background:var(--f);color:light-dark(#0f1b2d,#e6ecf5)}
+.slot rect{fill:light-dark(#ffffffcc,#131b2bcc);stroke:light-dark(#94a3b8,#4b5a75);stroke-width:1.6;stroke-dasharray:6 5;transition:fill .15s}
+.slot .ph{fill:var(--mut);font-size:13px;text-anchor:middle}
+.slot.over rect{stroke:var(--blue);stroke-width:3;fill:light-dark(#eef5ff,#1d6fe02a)}
+.slot.full rect{fill:var(--f);stroke:var(--c);stroke-dasharray:none;stroke-width:2}
+.slot.full{cursor:grab}
+.slot .nm{font-size:15px;font-weight:600;text-anchor:middle;fill:var(--ink)}
+.slot .sb{font-size:12px;text-anchor:middle;fill:var(--mut)}
+.slot.bad rect{stroke:var(--red);stroke-width:3;stroke-dasharray:none}
+.slot.good rect{stroke-width:2.4}
+.slot.hint rect{stroke:var(--amber);stroke-width:3;stroke-dasharray:4 3}
+.slot.on rect{fill:light-dark(#bbf7d0,#16a34a66);stroke:#16a34a}
+.slot.off rect{opacity:.55}
+.scap{font-size:13px;font-weight:600;fill:var(--mut)}
+.hintt{font-size:12.5px;fill:var(--amber);text-anchor:middle;font-weight:600}
+.w{fill:none;stroke:light-dark(#cbd5e1,#334155);stroke-width:2.5;stroke-linejoin:round}
+.w.live.k-e{stroke:#0d9488}.w.live.k-m{stroke:#7c3aed}.w.live.k-g{stroke:#ca8a04}.w.live.k-s{stroke:#2563eb;stroke-dasharray:5 4}
+.w.live.k-p{stroke:#dc2626}.w.live.k-n{stroke:#2563eb}
+.fl{fill:none;stroke:light-dark(#0f766e,#5eead4);stroke-width:5;stroke-linecap:round;stroke-dasharray:0.1 16;opacity:0}
+.fl.go{opacity:.9}
+.wlab{font:600 13px "JetBrains Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:5px}
+.ovt{font-size:13px;fill:var(--mut)}.ovb{font-size:14px;font-weight:600;fill:var(--ink)}
+.node{fill:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:14px}
+.st{padding:10px 12px}
+.st span{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st b{font:600 clamp(18px,2vw,22px) "JetBrains Mono",monospace}.st i{font-style:normal;font-size:12px;color:var(--mut);margin-left:3px}
+.st.hi b{color:var(--teal)}.st.wa b{color:var(--amber)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin-top:14px}
+.ch{padding:12px}
+.ch h5{margin:0 0 4px;font-size:14px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-bottom:4px}
+.lg span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--k);vertical-align:middle;margin-right:5px}
+.fig{position:relative;height:250px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.prose{max-width:820px;padding:20px 24px}
+.prose h3{margin:18px 0 6px;font-size:17px}.prose h3:first-child{margin-top:0}
+.eq{font:15px "JetBrains Mono",monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;overflow-x:auto;white-space:pre}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+.q{padding:14px 0;border-bottom:1px solid var(--line)}
+.q p{margin:0 0 8px;font-weight:600}
+.q label{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer;min-height:40px}
+.q label:hover{background:var(--soft)}
+.q label.right{background:light-dark(#ecfdf3,#15a34a26)}.q label.wrong{background:light-dark(#fef2f2,#dc262626)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:min(680px,94vw);padding:0}
+dialog::backdrop{background:#0008}
+dialog .dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+dialog pre{margin:0;padding:16px 18px;max-height:60vh;overflow:auto;font:13px/1.5 "JetBrains Mono",monospace;white-space:pre-wrap}
+dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
+</style>
+<main id="main"></main>
+</div>
+<dialog id="dlg"><div class="dh"><b id="dlgT">Report</b><button class="btn" id="dlgX">Close</button></div><pre id="dlgB"></pre><div class="df"><span id="dlgM" style="margin-right:auto;font-size:13px;color:var(--mut)"></span><button class="btn pri" id="dlgC">Copy</button></div></dialog>
+
+<style>
+.hero{padding:clamp(22px,3vw,40px);background:linear-gradient(120deg,#0b2a5b,#0f4c81 60%,#0d9b9a);color:#fff;border-radius:16px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center}
+.hero h2{font-size:clamp(26px,3.4vw,42px);line-height:1.08;margin:0 0 12px;text-wrap:balance}
+.hero p{margin:0 0 16px;color:#d5e2f5;max-width:60ch}
+.nums{display:flex;gap:26px;flex-wrap:wrap}.nums b{display:block;font:600 30px "JetBrains Mono",monospace}.nums span{font-size:13px;color:#b9cbe6}
+.hero svg{width:100%;height:auto}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+.ugrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:18px}
+.uc{padding:16px}.uc h3{margin:0 0 8px;font-size:16px;display:flex;gap:10px;align-items:center}
+.uc a{display:flex;gap:10px;padding:8px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:14px}
+.uc a:hover{background:var(--soft)}.uc a .n{font:12px "JetBrains Mono",monospace;color:var(--mut);width:28px;flex:none;padding-top:2px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:18px}
+.how div{padding:16px}.how b{display:block;margin-bottom:4px}.how p{margin:0;font-size:14px;color:var(--mut)}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
+.about .card{padding:18px 22px}.about h3{margin:0 0 8px;font-size:16px}.about ul{margin:0;padding-left:20px}.about li{margin-bottom:4px}
+</style>
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LS={get(k,d){try{const v=localStorage.getItem('evlab_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('evlab_'+k,JSON.stringify(v))}catch(e){}}};
+const prog=Object.assign({done:{},bm:{},quiz:{}},LS.get('prog',{}));
+const save=()=>LS.set('prog',prog);
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+const f=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'–';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL=['#0d9488','#f59e0b','#dc2626','#7c3aed','#2563eb','#16a34a'];
+const ocvNMC=z=>3.4+0.7*z+0.04*Math.log((z+0.01)/(1.01-z));
+const ocvLFP=z=>3.25+0.1*z+0.03*Math.log((z+0.01)/(1.01-z));
+const ts=(st,defs)=>defs.map(([l,k,c,d])=>({l,c,d,pts:st.hist.map(h=>[h.t,h[k]])}));
+const push=(st,o,max)=>{st.hist.push(o);if(st.hist.length>max)st.hist.shift()};
+/* complex */
+const Cx=(r,i=0)=>({r,i}),ad=(a,b)=>Cx(a.r+b.r,a.i+b.i),sb=(a,b)=>Cx(a.r-b.r,a.i-b.i),mu=(a,b)=>Cx(a.r*b.r-a.i*b.i,a.r*b.i+a.i*b.r),dv=(a,b)=>{const d=b.r*b.r+b.i*b.i;return Cx((a.r*b.r+a.i*b.i)/d,(a.i*b.r-a.r*b.i)/d)},ab=a=>Math.hypot(a.r,a.i);
+
+const UNITS=[
+ {n:1,t:'Introduction to Electric Vehicles',c:'#0ea5e9'},
+ {n:2,t:'Energy Storage Systems',c:'#16a34a'},
+ {n:3,t:'Power Electronics and Electric Drive Train Systems',c:'#f59e0b'},
+ {n:4,t:'EV Modelling and Simulation',c:'#8b5cf6'}];
+
+/* ---------- experiments ---------- */
+const EX=[];
+
+/* 1.1 Powertrain configuration */
+EX.push({code:'1.1',u:1,co:'CO-1',tags:['Drag-and-drop','Power-flow simulation'],t:'EV Powertrain Configuration (BEV)',
+aim:'To assemble the power-flow chain of a battery electric vehicle from its subsystems and to analyse power at each stage during driving, regenerative braking and AC charging.',
+pal:[{t:'grid',n:'Grid',s:'AC supply',c:'y'},{t:'obc',n:'On-board charger',s:'AC → DC',c:'p'},{t:'bat',n:'Battery',s:'HV DC',c:'g'},{t:'inv',n:'Inverter',s:'DC → AC',c:'o'},{t:'mot',n:'Motor',s:'PMSM',c:'t'},{t:'gear',n:'Gear + Diff',s:'G = 9',c:'p'},{t:'whl',n:'Wheels',s:'road load',c:'b'},{t:'dcdc',n:'DC-DC / Aux',s:'12 V loads',c:'pk'},
+ {t:'ice',n:'IC engine',s:'petrol',c:'o',why:'An IC engine is not part of a battery electric vehicle; it belongs to conventional and hybrid drivetrains.'},
+ {t:'tank',n:'Fuel tank',s:'petrol',c:'y',why:'A BEV stores all of its energy in the traction battery; a fuel tank belongs to ICE or hybrid vehicles.'},
+ {t:'fc',n:'Fuel cell stack',s:'H₂ → DC',c:'g',why:'A fuel cell stack is the energy source of an FCEV, not of a BEV.'}],
+slots:[{id:'grid',x:40,y:30,w:140,h:64,a:['grid']},{id:'obc',x:240,y:30,w:140,h:64,a:['obc']},{id:'bat',x:40,y:180,w:140,h:70,a:['bat']},{id:'inv',x:240,y:180,w:140,h:70,a:['inv']},{id:'mot',x:440,y:180,w:140,h:70,a:['mot']},{id:'gear',x:640,y:180,w:140,h:70,a:['gear']},{id:'whl',x:840,y:180,w:130,h:70,a:['whl']},{id:'dcdc',x:240,y:330,w:140,h:64,a:['dcdc']}],
+wires:[{id:'go',k:'g',p:[[180,62],[240,62]],n:['grid','obc'],l:[210,50]},{id:'ob',k:'e',p:[[310,94],[310,140],[110,140],[110,180]],n:['obc','bat'],l:[210,130]},
+ {id:'bi',k:'e',p:[[180,215],[240,215]],n:['bat','inv'],l:[210,203]},{id:'im',k:'e',p:[[380,215],[440,215]],n:['inv','mot'],l:[410,203]},
+ {id:'mg',k:'m',p:[[580,215],[640,215]],n:['mot','gear'],l:[610,203]},{id:'gw',k:'m',p:[[780,215],[840,215]],n:['gear','whl'],l:[810,203]},
+ {id:'bd',k:'e',p:[[110,250],[110,362],[240,362]],n:['bat','dcdc'],l:[175,350]}],
+ov:`<g transform="translate(470,300)"><text class="ovb" x="0" y="0">Legend</text>
+<line x1="0" y1="20" x2="26" y2="20" stroke="#0d9488" stroke-width="3"/><text class="ovt" x="34" y="24">Electrical</text>
+<line x1="120" y1="20" x2="146" y2="20" stroke="#7c3aed" stroke-width="3"/><text class="ovt" x="154" y="24">Mechanical</text>
+<line x1="0" y1="46" x2="26" y2="46" stroke="#ca8a04" stroke-width="3"/><text class="ovt" x="34" y="50">Grid (AC)</text>
+<circle cx="132" cy="46" r="4" fill="#0f766e"/><text class="ovt" x="154" y="50">Power flow</text></g>`,
+P:[{h:'Operating point'},{k:'mode',l:'Operating mode',o:['Urban drive cycle','Steady cruise','AC charging'],v:0},{k:'pw',l:'Peak wheel power',min:10,max:150,st:1,v:50,u:'kW'},{k:'aux',l:'Auxiliary load',min:0.2,max:3,st:0.1,v:0.6,u:'kW'},{k:'chg',l:'Charger power',min:3.3,max:22,st:0.1,v:7.4,u:'kW'},{k:'rg',l:'Regenerative fraction',min:0,max:1,st:0.05,v:0.65,u:''},
+ {h:'Efficiencies'},{k:'eg',l:'Gear ηg',min:0.9,max:0.99,st:0.005,v:0.97,u:''},{k:'em',l:'Motor ηm',min:0.85,max:0.97,st:0.005,v:0.93,u:''},{k:'ei',l:'Inverter ηinv',min:0.9,max:0.99,st:0.005,v:0.97,u:''},{k:'ec',l:'Charger ηc',min:0.85,max:0.97,st:0.005,v:0.93,u:''},{k:'kwh',l:'Battery capacity',min:30,max:100,st:1,v:60,u:'kWh',re:1}],
+init:P=>({t:0,soc:0.8,eu:0,er:0,hist:[],o:{}}),
+calc(st,P){const u=st.t%20;let pw=0,fr=0;if(P.mode==0){fr=u<5?1:u<12?0.3:u<16?-0.7:0;pw=P.pw*fr}else if(P.mode==1){pw=P.pw*0.4}
+ const o={pw,pg:0,pc:0};
+ if(P.mode==2){o.pg=P.chg;o.pc=P.chg*P.ec;o.pb=-(o.pc-P.aux);o.pi=0;o.pm=0;o.pgear=0}
+ else if(pw>=0){o.pgear=pw/P.eg;o.pm=o.pgear/P.em;o.pi=o.pm/P.ei;o.pb=o.pi+P.aux}
+ else{const pr=pw*P.rg;o.pgear=pr*P.eg;o.pm=o.pgear*P.em;o.pi=o.pm*P.ei;o.pb=o.pi+P.aux}
+ return o},
+step(st,P,dt){st.t+=dt;const o=this.calc(st,P);st.o=o;const e=o.pb*dt/3600;st.soc=cl(st.soc-e/P.kwh,0,1);if(o.pb>0)st.eu+=e;else st.er-=e;
+ if(!st.lp||st.t-st.lp>=0.2){st.lp=st.t;push(st,{t:st.t,pb:o.pb,pw:o.pw,soc:st.soc*100},600)}},
+view(st,P){const o=st.o.pb===undefined?this.calc(st,P):st.o,n=v=>cl(v/120,-1,1),k=v=>f(Math.abs(v),1)+' kW';
+ const eff=o.pw>0.01?o.pw/o.pb*100:o.pw<-0.01?(o.pb/o.pw)*100:NaN;
+ return{stats:[['Mode',['Urban','Cruise','Charging'][P.mode],'',1],['Battery power',f(o.pb,1),'kW',1],['Wheel power',f(o.pw,1),'kW'],[P.mode==2?'Grid-to-battery':o.pw<0?'Wheel-to-battery':'Tank-to-wheel',P.mode==2?f((o.pc-P.aux)/o.pg*100,1):f(eff,1),'%',1],['State of charge',f(st.soc*100,2),'%'],['Energy used',f(st.eu,3),'kWh'],['Regen recovered',f(st.er,3),'kWh'],['Auxiliary load',f(P.aux,1),'kW']],
+ flows:{go:n(o.pg),ob:n(o.pc),bi:n(o.pi),im:n(o.pm),mg:n(o.pgear),gw:n(P.mode==2?0:o.pw*(o.pw<0?P.rg:1)),bd:n(P.aux*4)},
+ wl:{go:o.pg?k(o.pg):'',ob:o.pc?k(o.pc):'',bi:k(o.pi),im:k(o.pm),mg:k(o.pgear),gw:k(P.mode==2?0:o.pw<0?o.pw*P.rg:o.pw),bd:k(P.aux)},
+ cap:['Urban drive cycle (20 s: accelerate, cruise, brake, idle)','Steady cruise at 40 % of peak wheel power','AC charging from the grid through the on-board charger'][P.mode]}},
+charts:[{t:'Battery and wheel power',xl:'s',yl:'kW',d:st=>ts(st,[['P_battery','pb',COL[0]],['P_wheel','pw',COL[1]]])},{t:'State of charge',xl:'s',yl:'%',d:st=>ts(st,[['SOC','soc',COL[4]]])}],
+proc:['Drag Grid, On-board charger, Battery, Inverter, Motor, Gear + Diff, Wheels and DC-DC/Aux into their positions. Three distractor components (IC engine, fuel tank, fuel cell) must be left out.','When the board is verified press Start and observe the power on each link during an urban cycle.','Switch the mode to Steady cruise and AC charging; record the battery power and the efficiency for each.','Lower the regenerative fraction to 0 and compare the energy used per cycle.'],
+th:`<h3>BEV architecture</h3><p>A battery electric vehicle draws all traction energy from a high-voltage battery. The inverter converts the DC link into variable-frequency three-phase AC for the motor, a single-speed reduction gear with differential delivers torque to the wheels, and a DC-DC converter supplies the 12 V auxiliary network. An on-board charger rectifies the AC grid supply when the vehicle is plugged in.</p><h3>Bidirectional power flow</h3><p>During braking the motor works as a generator; power flows back through the gear, motor and inverter into the battery. Only a fraction of the braking power is recoverable, because friction brakes share the load and every stage has losses in both directions.</p>`,
+ma:`<h3>Forward (traction) flow</h3><div class="eq">P_gear,in = P_wheel / η_g
+P_motor,in = P_gear,in / η_m
+P_dc = P_motor,in / η_inv
+P_battery = P_dc + P_aux</div><h3>Regenerative flow</h3><div class="eq">P_battery = k_regen · P_wheel · η_g · η_m · η_inv + P_aux   (P_wheel &lt; 0)</div><h3>Tank-to-wheel efficiency</h3><div class="eq">η_tw = P_wheel / P_battery ≈ η_g · η_m · η_inv  (P_aux → 0)</div>`,
+qz:[['Which component converts DC battery power to three-phase AC for the motor?',['On-board charger','Inverter','DC-DC converter','Differential'],1],['Why is less energy returned to the battery than is available at the wheels during braking?',['The motor cannot run backwards','Each stage has losses and only part of braking is regenerative','The battery is always full','The gear ratio reverses'],1],['Which block supplies the 12 V auxiliary network in a BEV?',['Alternator','On-board charger','DC-DC converter','Inverter'],2]]});
+
+/* 1.2 Three-phase inverter */
+const LEG=[340,480,620],NY=[200,220,240];
+EX.push({code:'1.2',u:1,co:'CO-1',tags:['Drag-and-drop','Switching simulation'],t:'Three-Phase Voltage Source Inverter',
+aim:'To build a two-level three-phase voltage source inverter from discrete switches and to study sinusoidal PWM phase voltages and load currents.',
+pal:[{t:'bat',n:'DC source',s:'battery',c:'g',sh:'Vdc'},{t:'cap',n:'DC-link capacitor',s:'C_dc',c:'b',sh:'C_dc'},{t:'igbt',n:'IGBT + diode',s:'switch',c:'t',sh:'IGBT'},{t:'mot',n:'Motor / load',s:'3-phase R-L',c:'p'},
+ {t:'dio',n:'Diode bridge',s:'rectifier',c:'o',sh:'Bridge',why:'A diode bridge converts AC to DC; it cannot synthesise AC from the DC link, so it cannot replace a controlled switch.'},
+ {t:'ind',n:'Smoothing inductor',s:'L',c:'b',sh:'L',why:'A voltage source inverter needs a stiff capacitor across the DC link; a series or shunt inductor in these positions blocks the switched current.'}],
+slots:[{id:'bat',x:40,y:170,w:80,h:100,a:['bat']},{id:'cap',x:170,y:185,w:60,h:70,a:['cap']},
+ ...LEG.flatMap((x,i)=>[{id:'s'+[1,3,5][i],x:x-30,y:100,w:60,h:64,a:['igbt'],cap:'S'+[1,3,5][i]},{id:'s'+[4,6,2][i],x:x-30,y:276,w:60,h:64,a:['igbt'],cap:'S'+[4,6,2][i]}]),
+ {id:'mot',x:820,y:170,w:140,h:100,a:['mot']}],
+wires:[{id:'tb',k:'p',p:[[80,170],[80,60],[620,60]],n:['bat']},{id:'bb',k:'n',p:[[80,270],[80,390],[620,390]],n:['bat']},{id:'ct',k:'p',p:[[200,185],[200,60]],n:['cap']},{id:'cb',k:'n',p:[[200,255],[200,390]],n:['cap']},
+ ...LEG.flatMap((x,i)=>{const u='s'+[1,3,5][i],d='s'+[4,6,2][i];return[{id:'ut'+i,k:'p',p:[[x,100],[x,60]],n:[u]},{id:'db'+i,k:'n',p:[[x,340],[x,390]],n:[d]},{id:'lm'+i,k:'e',p:[[x,164],[x,276]],n:[u,d]},{id:'ph'+i,k:'e',p:[[x,NY[i]],[820,NY[i]]],n:[u,d,'mot'],l:[[530,650,740][i],NY[i]-6]}]})],
+ov:LEG.map((x,i)=>`<circle class="node" cx="${x}" cy="${NY[i]}" r="4.5"/><text class="ovb" x="${x-28}" y="${NY[i]+5}">v${'abc'[i]}</text>`).join('')+`<text class="ovt" x="40" y="425">DC link Vdc</text><circle class="node" cx="200" cy="60" r="4"/><circle class="node" cx="200" cy="390" r="4"/>`,
+P:[{h:'DC link and modulation'},{k:'vdc',l:'DC-link voltage Vdc',min:100,max:800,st:10,v:400,u:'V'},{k:'fsw',l:'Carrier frequency',min:500,max:5000,st:100,v:2500,u:'Hz',re:1},{k:'ma',l:'Modulation index ma',min:0.1,max:1.2,st:0.01,v:0.8,u:''},{k:'f1',l:'Fundamental frequency',min:10,max:100,st:1,v:50,u:'Hz',re:1},
+ {h:'Load'},{k:'R',l:'Load resistance R',min:1,max:20,st:0.5,v:5,u:'Ω'},{k:'L',l:'Load inductance L',min:1,max:50,st:1,v:10,u:'mH'}],
+init:()=>({t:0,ia:0,ib:0,ic:0,S:[0,0,0],hist:[],ls:-1}),
+step(st,P,dt){const T1=1/P.f1,span=dt*T1/4,h=1/(P.fsw*40),n=Math.min(40000,Math.ceil(span/h)),L=P.L/1000;
+ for(let j=0;j<n;j++){st.t+=h;const x=(st.t*P.fsw)%1,tri=4*Math.abs(x-0.5)-1,w=2*Math.PI*P.f1*st.t;
+  const S=[0,1,2].map(k=>P.ma*Math.sin(w-k*2*Math.PI/3)>tri?1:0),cm=(S[0]+S[1]+S[2])/3,v=S.map(s=>P.vdc*(s-cm));
+  st.ia+=h*(v[0]-P.R*st.ia)/L;st.ib+=h*(v[1]-P.R*st.ib)/L;st.ic=-st.ia-st.ib;st.S=S;
+  if(st.t-st.ls>=T1/300){st.ls=st.t;push(st,{t:st.t*1000,va:v[0],vab:P.vdc*(S[0]-S[1]),ia:st.ia,ib:st.ib,ic:st.ic,idc:S[0]*st.ia+S[1]*st.ib+S[2]*st.ic},600)}}},
+view(st,P){const ma=Math.min(P.ma,1),V1=ma*P.vdc/2,Z=Math.hypot(P.R,2*Math.PI*P.f1*P.L/1000);let ip=0,idc=0;st.hist.forEach(h=>{ip=Math.max(ip,Math.abs(h.ia));idc+=h.idc});idc/=st.hist.length||1;const S=st.S,on={};
+ [['s1','s4'],['s3','s6'],['s5','s2']].forEach(([u,d],i)=>{on[u]=!!S[i];on[d]=!S[i]});const I=Math.max(ip,1);
+ return{stats:[['Switching state (Sa Sb Sc)','('+S.join(' ')+')','',1],['Frequency ratio mf',f(P.fsw/P.f1,0),''],['V₁ phase peak (theory)',f(V1,0),'V'],['V line rms (theory)',f(0.612*P.ma*P.vdc,0),'V'],['I₁ peak (theory)',f(V1/Z,1),'A'],['i_a peak (simulated)',f(ip,1),'A',1],['Avg DC current',f(idc,1),'A'],['Region',P.ma>1?'Over-mod':'Linear','',P.ma>1?2:0]],
+ on,flows:{ph0:st.ia/I,ph1:st.ib/I,ph2:st.ic/I,tb:cl(idc/I,-1,1),bb:-cl(idc/I,-1,1)},wl:{ph0:'i_a '+f(st.ia,1),ph1:'i_b '+f(st.ib,1),ph2:'i_c '+f(st.ic,1)},
+ cap:'Sinusoidal PWM: each leg compares its reference ma·sin(ωt − k·120°) with a triangular carrier. Animation slowed: one fundamental cycle every 4 s at 1×.'}},
+tf:st=>'t = '+f(st.t*1000,2)+' ms',
+charts:[{t:'Phase voltage v_aN and line voltage v_ab',xl:'ms',yl:'V',d:st=>ts(st,[['v_aN','va',COL[0]],['v_ab','vab',COL[1]]])},{t:'Load phase currents',xl:'ms',yl:'A',d:st=>ts(st,[['i_a','ia',COL[2]],['i_b','ib',COL[1]],['i_c','ic',COL[4]]])}],
+proc:['Drag the DC source and the DC-link capacitor to the left of the bridge.','Place an IGBT in each of the six switch positions S1–S6, then drop the motor/load at the output.','Press Start; watch the upper and lower switch in each leg conduct in a complementary manner.','Vary ma between 0.4 and 1.2 and record the phase-voltage peak and current peak. Note the onset of over-modulation above ma = 1.'],
+th:`<h3>Two-level VSI</h3><p>The inverter has three legs across a common DC link. Each leg has an upper and lower switch driven in complement, so the leg output is tied either to +Vdc or to the negative rail. A DC-link capacitor holds the bus voltage stiff against the switched current.</p><h3>Sinusoidal PWM</h3><p>Each leg's reference sinusoid is compared with a high-frequency triangular carrier. The upper switch is ON while the reference exceeds the carrier. The fundamental of the phase voltage grows linearly with the modulation index up to ma = 1; above that, pulses are dropped and low-order harmonics appear (over-modulation).</p>`,
+ma:`<div class="eq">v_xN = Vdc · ( S_x − (S_a + S_b + S_c)/3 )
+V₁,peak = ma · Vdc / 2              (ma ≤ 1)
+V_LL,rms = (√3 / 2√2) · ma · Vdc ≈ 0.612 · ma · Vdc
+mf = f_carrier / f₁
+L di_x/dt = v_xN − R i_x</div>`,
+qz:[['Why must S1 and S4 never be ON together?',['It reduces efficiency slightly','It short-circuits the DC link (shoot-through)','The motor would reverse','PWM would stop'],1],['In linear SPWM the peak fundamental phase voltage equals:',['ma·Vdc','ma·Vdc/2','Vdc/√3','2Vdc/π'],1],['What is the role of the DC-link capacitor?',['To store energy for braking','To keep the bus voltage stiff against switched currents','To filter the motor current','To rectify the grid'],1]]});
+
+/* 2.1 Battery pack builder */
+const CELL={nmc:{n:'NMC 21700',v:3.6,ah:5,r:0.015,m:0.07,ocv:ocvNMC},lfp:{n:'LFP prismatic',v:3.2,ah:50,r:0.0008,m:1.0,ocv:ocvLFP}};
+const packCell=pl=>{for(const k in pl)if(k[0]=='c'&&CELL[pl[k]])return pl[k];return'nmc'};
+EX.push({code:'2.1',u:2,co:'CO-2',tags:['Drag-and-drop','Discharge simulation'],t:'Battery Pack Builder (Series–Parallel)',
+aim:'To assemble a traction battery pack from cells in an ns·s np·p arrangement with protection and BMS, and to compute pack voltage, capacity, energy and discharge behaviour.',
+pal:[{t:'nmc',n:'NMC 21700',s:'3.6 V · 5 Ah',c:'b',sh:'NMC'},{t:'lfp',n:'LFP prismatic',s:'3.2 V · 50 Ah',c:'g',sh:'LFP'},{t:'bms',n:'BMS',s:'cell monitoring',c:'p'},{t:'ctr',n:'Contactor + fuse',s:'protection',c:'o'},{t:'load',n:'Inverter load',s:'traction drive',c:'t'},
+ {t:'sc',n:'Supercapacitor',s:'2.7 V · 3000 F',c:'b',sh:'SC',why:'A supercapacitor has a very different voltage curve and energy density; it cannot be mixed into a string of lithium-ion cells.'}],
+slots:P=>{const a=[];for(let r=0;r<P.np;r++)for(let c=0;c<P.ns;c++)a.push({id:`c${r}_${c}`,x:60+c*80,y:70+r*90,w:64,h:70,a:['nmc','lfp']});
+ a.push({id:'bms',x:770,y:24,w:190,h:64,a:['bms']},{id:'ctr',x:770,y:180,w:190,h:64,a:['ctr']},{id:'load',x:770,y:320,w:190,h:72,a:['load']});return a},
+wires:P=>{const W=[],x0=60,y0=70,xr=x0+(P.ns-1)*80+64,xR=xr+18,yT=y0+35,yB=y0+(P.np-1)*90+35;
+ for(let r=0;r<P.np;r++){const y=y0+r*90+35;for(let c=0;c<P.ns-1;c++)W.push({id:`s${r}_${c}`,k:'e',p:[[x0+c*80+64,y],[x0+c*80+80,y]],n:[`c${r}_${c}`,`c${r}_${c+1}`]});
+  W.push({id:'l'+r,k:'n',p:[[x0,y],[40,y]],n:[`c${r}_0`]},{id:'r'+r,k:'p',p:[[xr,y],[xR,y]],n:[`c${r}_${P.ns-1}`]})}
+ W.push({id:'rb',k:'p',p:[[xR,yT],[xR,Math.max(yB,212)]],n:[]},{id:'pp',k:'p',p:[[xR,212],[770,212]],n:['ctr'],l:[xR+12,202]},{id:'pc',k:'p',p:[[865,244],[865,320]],n:['ctr','load']},{id:'ret',k:'n',p:[[865,392],[865,425],[40,425],[40,yT]],n:['load']},
+  {id:'bs',k:'s',p:[[770,56],[745,56],[745,48],[x0,48]],n:['bms'],l:[300,40]});return W},
+ov:'',
+validate(pl,S,ok,msgs){const cs=S.filter(s=>s.id[0]=='c'&&CELL[pl[s.id]]);const cnt={};cs.forEach(s=>cnt[pl[s.id]]=(cnt[pl[s.id]]||0)+1);const ks=Object.keys(cnt);
+ if(ks.length>1){const maj=cnt.nmc>=cnt.lfp?'nmc':'lfp';cs.forEach(s=>{if(pl[s.id]!=maj)ok[s.id]=false});msgs.push('Do not mix chemistries in one pack: every cell must have the same voltage, capacity and resistance, otherwise strings are unbalanced. Use only '+CELL[maj].n+' cells.')}},
+fill:1,
+P:[{h:'Pack topology'},{k:'ns',l:'Cells in series ns',min:1,max:8,st:1,v:4,u:'',re:1},{k:'np',l:'Cells in parallel np',min:1,max:4,st:1,v:2,u:'',re:1},{h:'Discharge test'},{k:'cr',l:'Discharge C-rate',min:0.2,max:3,st:0.1,v:1,u:'C'},{k:'soc0',l:'Initial SOC',min:20,max:100,st:5,v:100,u:'%',re:1}],
+init:P=>({t:0,soc:P.soc0/100,hist:[]}),
+step(st,P,dt){const c=CELL[packCell(placed)],sd=dt*60;st.t+=sd;st.soc-=P.cr*sd/3600;if(st.soc<=0.02){st.soc=0.02;st.cut=1}
+ const v=P.ns*(c.ocv(st.soc)-P.cr*c.ah*c.r);if(!st.lp||st.t-st.lp>=20){st.lp=st.t;push(st,{t:st.t/60,v,soc:st.soc*100},800)}if(st.cut)return'Cut-off reached: the pack is at 2 % SOC. Press Stop to recharge and repeat.'},
+view(st,P){const c=CELL[packCell(placed)],ns=P.ns,np=P.np,I=P.cr*c.ah*np,v=ns*(c.ocv(st.soc)-P.cr*c.ah*c.r),E=ns*c.v*np*c.ah/1000,m=ns*np*c.m/0.65,fl=running?P.cr/3:0;const fw={};
+ for(let r=0;r<np;r++){for(let k=0;k<ns-1;k++)fw[`s${r}_${k}`]=fl;fw['l'+r]=-fl;fw['r'+r]=fl}Object.assign(fw,{rb:fl,pp:fl,pc:fl,ret:fl,bs:running?0.3:0});
+ return{stats:[['Cell type',CELL[packCell(placed)].n,'',1],['Pack nominal voltage',f(ns*c.v,1),'V',1],['Pack capacity',f(np*c.ah,0),'Ah'],['Pack energy',f(E,3),'kWh',1],['Cells',ns*np,''],['Pack resistance',f(ns*c.r/np*1000,2),'mΩ'],['Pack current',f(I,1),'A'],['Terminal voltage',f(v,2),'V',1],['Power',f(v*I/1000,2),'kW'],['SOC',f(st.soc*100,1),'%'],['Approx. pack mass',f(m,2),'kg'],['Specific energy',f(E*1000/m,0),'Wh/kg']],
+ flows:fw,wl:{pp:running?f(I,0)+' A':'',bs:'BMS sense lines'},cap:`${ns}s${np}p pack: series raises voltage, parallel raises capacity. Discharge animation runs 60 s of test time per second at 1×.`}},
+tf:st=>'t = '+f(st.t/60,1)+' min',
+charts:[{t:'Pack terminal voltage',xl:'min',yl:'V',d:st=>ts(st,[['V_pack','v',COL[0]]])},{t:'State of charge',xl:'min',yl:'%',d:st=>ts(st,[['SOC','soc',COL[4]]])}],
+proc:['Set ns and np with the sliders; the board shows one position per cell.','Drag one cell type onto a cell position, then use “Fill cells” to complete the array with the same cell (or drag each cell).','Drop the BMS, the contactor + fuse and the inverter load in place. Mixed chemistries or a supercapacitor will be rejected.','Press Start to discharge the pack at the chosen C-rate and record voltage and energy for 4s2p, 8s2p and 8s4p.'],
+th:`<h3>Series and parallel</h3><p>Connecting cells in series adds their voltages while the capacity stays that of one cell; connecting strings in parallel adds capacity at the same voltage. A pack is described as ns·s np·p, for example 96s3p in a passenger EV.</p><h3>Protection and management</h3><p>The battery management system measures each cell voltage and temperature, estimates SOC and balances cells. A main contactor and fuse isolate the pack from the traction inverter. Cells in one pack must share chemistry and rating so that every cell sees the same current and stays within limits.</p>`,
+ma:`<div class="eq">V_pack = ns · V_cell          Q_pack = np · Q_cell
+E_pack = V_pack · Q_pack       R_pack = ns · R_cell / np
+I_cell = C-rate · Q_cell       I_pack = np · I_cell
+V_t = ns · ( OCV(SOC) − I_cell · R_cell )
+SOC(t) = SOC₀ − ∫ I_cell dt / Q_cell</div>`,
+qz:[['A 4s2p pack of 3.6 V, 5 Ah cells has a nominal voltage of:',['7.2 V','14.4 V','28.8 V','3.6 V'],1],['Adding more parallel strings mainly increases:',['Voltage','Capacity and current capability','Internal resistance','Cell count in series'],1],['Why are different chemistries not mixed in one pack?',['They differ in colour','Their voltage curves and capacities differ, causing imbalance','The BMS cannot read them','They are heavier'],1]]});
+
+/* 2.2 Equivalent circuit */
+EX.push({code:'2.2',u:2,co:'CO-2',tags:['Drag-and-drop','Time-domain simulation'],t:'Battery Equivalent Circuit Modelling (2-RC)',
+aim:'To build a 2-RC Thevenin equivalent circuit of a lithium-ion cell and to observe the ohmic drop and polarisation transients under a pulse current.',
+pal:[{t:'ocv',n:'OCV source',s:'V = f(SOC)',c:'g',sh:'OCV'},{t:'res',n:'Resistor R0',s:'ohmic',c:'o',sh:'R0'},{t:'rc',n:'R‖C pair',s:'polarisation',c:'p',sh:'R‖C'},{t:'load',n:'Current load',s:'i(t)',c:'b'},
+ {t:'ind',n:'Inductor',s:'L',c:'o',why:'Cell dynamics in the seconds-to-minutes range are represented by RC pairs (charge transfer and diffusion); a series inductor is used only in very high-frequency models.'},
+ {t:'cs',n:'Series capacitor',s:'C',c:'p',why:'A capacitor in series would block DC current, so the model could not deliver a steady discharge current. The capacitors belong in parallel with R1 and R2.'}],
+slots:[{id:'ocv',x:50,y:160,w:100,h:100,a:['ocv']},{id:'r0',x:220,y:60,w:110,h:50,a:['res'],cap:'R0',cy:52},{id:'rc1',x:390,y:40,w:160,h:90,a:['rc'],cap:'R1‖C1',cy:32},{id:'rc2',x:610,y:40,w:160,h:90,a:['rc'],cap:'R2‖C2',cy:32},{id:'load',x:830,y:160,w:130,h:100,a:['load']}],
+wires:[{id:'w1',k:'e',p:[[100,160],[100,85],[220,85]],n:['ocv','r0'],l:[110,75]},{id:'w2',k:'e',p:[[330,85],[390,85]],n:['r0','rc1']},{id:'w3',k:'e',p:[[550,85],[610,85]],n:['rc1','rc2']},{id:'w4',k:'e',p:[[770,85],[895,85],[895,160]],n:['rc2','load'],l:[780,75]},{id:'w5',k:'n',p:[[895,260],[895,380],[100,380],[100,260]],n:['load','ocv'],l:[420,370]}],
+ov:'<circle class="node" cx="895" cy="85" r="4"/><circle class="node" cx="895" cy="380" r="4"/><text class="ovt" x="905" y="300">+ v_t</text><text class="ovt" x="905" y="360">−</text>',
+P:[{h:'Test profile'},{k:'pr',l:'Current profile',o:['1C pulse (60 s on / 120 s rest)','Constant 1C discharge','0.5C charge pulse'],v:0},{k:'sc',l:'Current scale',min:0.5,max:3,st:0.1,v:1,u:'×'},{k:'ah',l:'Cell capacity',min:5,max:100,st:1,v:50,u:'Ah'},
+ {h:'Parameters'},{k:'r0',l:'R0',min:0.5,max:5,st:0.1,v:1.5,u:'mΩ'},{k:'r1',l:'R1',min:0.2,max:5,st:0.1,v:1,u:'mΩ'},{k:'c1',l:'C1',min:1,max:100,st:1,v:20,u:'kF'},{k:'r2',l:'R2',min:0.2,max:5,st:0.1,v:0.8,u:'mΩ'},{k:'c2',l:'C2',min:50,max:1000,st:10,v:300,u:'kF'}],
+init:()=>({t:0,z:0.8,v1:0,v2:0,i:0,hist:[]}),
+cur(t,P){const a=P.ah*P.sc;return P.pr==0?(t%180<60?a:0):P.pr==1?a:(t%180<60?-0.5*a:0)},
+step(st,P,dt){const span=dt*10,h=0.2,n=Math.ceil(span/h),R1=P.r1/1000,R2=P.r2/1000,e1=Math.exp(-h/(R1*P.c1*1000)),e2=Math.exp(-h/(R2*P.c2*1000));
+ for(let j=0;j<n;j++){st.t+=h;const i=this.cur(st.t,P);st.i=i;st.z=cl(st.z-i*h/3600/P.ah,0.01,1);st.v1=st.v1*e1+R1*(1-e1)*i;st.v2=st.v2*e2+R2*(1-e2)*i;
+  if(!st.lp||st.t-st.lp>=1){st.lp=st.t;const o=ocvNMC(st.z);push(st,{t:st.t,vt:o-i*P.r0/1000-st.v1-st.v2,ocv:o,d0:i*P.r0,d1:st.v1*1000,d2:st.v2*1000},900)}}},
+view(st,P){const o=ocvNMC(st.z),i=st.i,vt=o-i*P.r0/1000-st.v1-st.v2,fl=cl(i/(P.ah*3),-1,1);
+ return{stats:[['Terminal voltage',f(vt,4),'V',1],['OCV(z)',f(o,4),'V'],['Ohmic drop R0·i',f(i*P.r0,1),'mV'],['v1',f(st.v1*1000,1),'mV'],['v2',f(st.v2*1000,1),'mV'],['Current',f(i,1),'A',1],['SOC',f(st.z*100,2),'%'],['τ1 = R1C1',f(P.r1*P.c1,0),'s'],['τ2 = R2C2',f(P.r2*P.c2,0),'s']],
+ flows:{w1:fl,w2:fl,w3:fl,w4:fl,w5:fl},wl:{w1:'i = '+f(i,1)+' A',w4:'v_t = '+f(vt,4)+' V'},cap:'Sign convention: i > 0 discharge, i < 0 charge. Animation runs 10 s of cell time per second at 1×.'}},
+charts:[{t:'Terminal voltage and OCV',xl:'s',yl:'V',d:st=>ts(st,[['v_t','vt',COL[0]],['OCV','ocv',COL[1]]])},{t:'Ohmic and polarisation voltages',xl:'s',yl:'mV',d:st=>ts(st,[['R0·i','d0',COL[1]],['v1','d1',COL[3]],['v2','d2',COL[4]]])}],
+proc:['Drag the OCV source to the left, then R0, the two R‖C pairs and the current load into the series path.','Leave out the inductor and the series capacitor.','Press Start with the 1C pulse profile and note the instantaneous drop (R0) followed by the slow exponential (RC pairs) and the recovery during rest.','Double C2 and observe the longer recovery tail; record τ1 and τ2.'],
+th:`<h3>Why an equivalent circuit?</h3><p>An equivalent circuit model reproduces the terminal behaviour of a cell with a few lumped elements that run fast enough for a BMS. The open-circuit voltage source depends on state of charge; R0 represents electrolyte and contact resistance; each RC pair represents a polarisation process with its own time constant (charge transfer: seconds; diffusion: minutes).</p><h3>Reading the pulse response</h3><p>At the edge of a current step the voltage jumps by R0·i at once. The RC voltages then build up exponentially, and after the current stops they relax back towards OCV. Fitting these segments gives R0, R1, C1, R2 and C2.</p>`,
+ma:`<div class="eq">dz/dt  = −i / (3600 · Q)
+dv1/dt = −v1 / (R1C1) + i / C1
+dv2/dt = −v2 / (R2C2) + i / C2
+v_t    = OCV(z) − R0·i − v1 − v2
+Discrete (exact for constant i over Δt):
+v_k+1 = e^(−Δt/τ) · v_k + R (1 − e^(−Δt/τ)) · i</div>`,
+qz:[['The instantaneous voltage step at the start of a current pulse is caused by:',['C1','R0','The OCV source','R2'],1],['The time constant of an RC pair is:',['R/C','R·C','1/(RC)','√(RC)'],1],['After the current is removed, v_t slowly rises because:',['SOC increases','The RC voltages decay to zero','R0 decreases','OCV jumps'],1]]});
+
+/* 3.1 Hysteresis current control */
+EX.push({code:'3.1',u:3,co:'CO-3',tags:['Drag-and-drop','Switching simulation'],t:'Hysteresis Current Control',
+aim:'To assemble a hysteresis (bang-bang) current control loop for one inverter phase and to study the effect of band width, inductance and back-EMF on switching frequency and tracking error.',
+pal:[{t:'ref',n:'Reference i*',s:'sinusoid',c:'y'},{t:'sum',n:'Σ',s:'error',c:'n',sh:'Σ'},{t:'hys',n:'Hysteresis comparator',s:'band h',c:'p'},{t:'leg',n:'Half-bridge leg',s:'S1 / S4',c:'t'},{t:'rle',n:'R-L-e load',s:'motor phase',c:'b'},{t:'sen',n:'Current sensor',s:'Hall effect',c:'g'},
+ {t:'tri',n:'Triangular carrier',s:'PWM',c:'y',why:'A triangular carrier is used in carrier-based PWM; hysteresis control compares the error directly against a band, so no carrier is needed.'},
+ {t:'pi',n:'PI controller',s:'Kp, Ki',c:'p',why:'Hysteresis control is a bang-bang scheme: the comparator itself decides switching, so no PI regulator is used in this loop.'}],
+slots:[{id:'ref',x:30,y:130,w:140,h:70,a:['ref']},{id:'sum',x:220,y:140,w:50,h:50,a:['sum']},{id:'hys',x:320,y:120,w:180,h:90,a:['hys']},{id:'leg',x:560,y:120,w:120,h:90,a:['leg']},{id:'rle',x:770,y:110,w:170,h:110,a:['rle']},{id:'sen',x:560,y:300,w:160,h:60,a:['sen']}],
+wires:[{id:'a',k:'s',p:[[170,165],[220,165]],n:['ref','sum'],l:[198,155]},{id:'b',k:'s',p:[[270,165],[320,165]],n:['sum','hys'],l:[275,155]},{id:'c',k:'s',p:[[500,165],[560,165]],n:['hys','leg']},{id:'d',k:'e',p:[[680,165],[770,165]],n:['leg','rle'],l:[690,152]},{id:'e',k:'e',p:[[855,220],[855,330],[720,330]],n:['rle','sen']},{id:'g',k:'s',p:[[560,330],[245,330],[245,190]],n:['sen','sum'],l:[330,320]}],
+ov:'<text class="ovb" x="210" y="214">−</text><text class="ovb" x="206" y="160">+</text>',
+P:[{h:'Controller'},{k:'h',l:'Hysteresis band h',min:0.5,max:10,st:0.5,v:2,u:'A'},{k:'ip',l:'Reference current peak',min:5,max:40,st:1,v:20,u:'A'},{k:'f',l:'Reference frequency',min:10,max:200,st:5,v:50,u:'Hz',re:1},
+ {h:'Power stage and load'},{k:'vdc',l:'DC voltage',min:100,max:800,st:10,v:400,u:'V'},{k:'L',l:'Load inductance',min:1,max:50,st:1,v:10,u:'mH'},{k:'R',l:'Load resistance',min:0.1,max:10,st:0.1,v:1,u:'Ω'},{k:'e',l:'Back-EMF peak',min:0,max:300,st:10,v:100,u:'V'}],
+init:()=>({t:0,i:0,S:1,sw:0,se:0,n:0,hist:[],ls:-1,el:0}),
+step(st,P,dt){const T=1/P.f,span=dt*T/5,h=2e-6,n=Math.min(60000,Math.ceil(span/h)),L=P.L/1000,w=2*Math.PI*P.f;
+ for(let j=0;j<n;j++){st.t+=h;st.el+=h;const ir=P.ip*Math.sin(w*st.t),e=P.e*Math.sin(w*st.t),err=ir-st.i;let S=st.S;if(err>P.h/2)S=1;else if(err<-P.h/2)S=0;if(S!=st.S){st.sw++;st.S=S}
+  st.i+=h*((S?1:-1)*P.vdc/2-P.R*st.i-e)/L;st.se+=err*err;st.n++;
+  if(st.t-st.ls>=T/400){st.ls=st.t;push(st,{t:st.t*1000,ir,i:st.i,up:ir+P.h/2,lo:ir-P.h/2},440)}}},
+view(st,P){const fs=st.el>0?st.sw/2/st.el:0,fm=P.vdc/(4*P.h*P.L/1000),rms=Math.sqrt(st.se/(st.n||1)),fl=cl(st.i/P.ip,-1,1);
+ return{stats:[['Average switching frequency',f(fs,0),'Hz',1],['Max f_sw (e = 0) theory',f(fm,0),'Hz'],['RMS current error',f(rms,3),'A'],['Measured current i_a',f(st.i,2),'A',1],['Leg state',st.S?'S1 ON':'S4 ON',''],['Band h',f(P.h,1),'A']],
+ on:{leg:running&&!!st.S},flows:{a:running?.4:0,b:running?.4:0,c:running?.4:0,d:fl,e:fl,g:running?.4:0},wl:{a:'i*',b:'e',d:'i_a = '+f(st.i,1)+' A',g:'i_a (measured)'},cap:'Half-bridge output ±Vdc/2; the comparator turns S1 on when the error exceeds +h/2 and S4 on below −h/2. One reference cycle every 5 s at 1×.'}},
+tf:st=>'t = '+f(st.t*1000,2)+' ms',
+charts:[{t:'Reference, actual current and hysteresis band',xl:'ms',yl:'A',d:st=>ts(st,[['i*','ir',COL[1]],['i_a','i',COL[0]],['upper','up',COL[2],1],['lower','lo',COL[3],1]])}],
+proc:['Build the loop: reference → Σ → hysteresis comparator → half-bridge leg → R-L-e load → current sensor → back to the negative input of Σ.','Leave out the triangular carrier and the PI controller.','Press Start and watch the current zig-zag inside the band.','Halve h and double L in turn; record the average switching frequency and RMS error.'],
+th:`<h3>Principle</h3><p>The measured phase current is compared with a sinusoidal reference. When the error leaves a band of width h the comparator toggles the leg, forcing the current back towards the reference. Current tracking is fast and robust to load parameters, but the switching frequency varies through the cycle.</p><h3>What sets the switching frequency</h3><p>The current slope is set by the voltage across the inductance, (±Vdc/2 − e)/L. A narrower band, a smaller inductance or a higher DC voltage raises the switching frequency; back-EMF near the peak of the cycle slows one slope and lowers it.</p>`,
+ma:`<div class="eq">L di/dt = ±Vdc/2 − R i − e(t)
+S = 1 if (i* − i) &gt; h/2 ;  S = 0 if (i* − i) &lt; −h/2
+T_sw = h L Vdc / ( (Vdc/2)² − e² )
+f_sw,max = Vdc / (4 h L)      (at e = 0)</div>`,
+qz:[['Halving the hysteresis band h will roughly:',['Halve the switching frequency','Double the switching frequency','Leave it unchanged','Stop switching'],1],['A key drawback of hysteresis control is:',['Slow response','Variable switching frequency','Needs a PI controller','Cannot track sinusoids'],1],['Increasing load inductance L causes:',['Higher switching frequency','Lower switching frequency','Larger band','Higher back-EMF'],1]]});
+
+/* 3.2 Induction motor equivalent circuit */
+const imCalc=(P,s)=>{const p=[2,4,6][P.po],Vp=P.vl/Math.sqrt(3),Zr=Cx(P.rr/s,P.xlr),Zm=Cx(0,P.xm),Zp=dv(mu(Zm,Zr),ad(Zm,Zr)),Z=ad(Cx(P.rs,P.xls),Zp),Is=dv(Cx(Vp),Z),E=sb(Cx(Vp),mu(Is,Cx(P.rs,P.xls))),Ir=dv(E,Zr),Im=dv(E,Zm),ws=4*Math.PI*P.f/p,Pag=3*ab(Ir)**2*P.rr/s,pf=Math.cos(Math.atan2(Z.i,Z.r));
+ return{p,Ns:120*P.f/p,Nr:(1-s)*120*P.f/p,Is:ab(Is),Ir:ab(Ir),Im:ab(Im),pf,T:Pag/ws,Pag,Pm:(1-s)*Pag,Pin:3*Vp*ab(Is)*pf}};
+EX.push({code:'3.2',u:3,co:'CO-3',tags:['Drag-and-drop','Steady-state analysis'],t:'Induction Motor Per-Phase Equivalent Circuit',
+aim:'To build the per-phase equivalent circuit of a three-phase induction motor and to compute its torque–speed characteristic, currents, power factor and efficiency at a chosen slip.',
+pal:[{t:'src',n:'AC source',s:'V per phase',c:'y',sh:'V~'},{t:'res',n:'Resistor R',s:'copper loss',c:'o',sh:'R'},{t:'jx',n:'Reactance jX',s:'inductive',c:'p',sh:'jX'},{t:'vr',n:"Load resistor R'r/s",s:'mech. output',c:'b',sh:"R'r/s"},
+ {t:'cap',n:'Capacitor',s:'−jXc',c:'p',sh:'C',why:"The induction machine's per-phase circuit is inductive; there is no capacitor in the model (capacitors appear only as external PF correction)."},
+ {t:'dio',n:'Diode',s:'one-way',c:'o',sh:'D',why:'A diode is a non-linear switching device and is not part of the linear per-phase equivalent circuit.'}],
+slots:[{id:'src',x:40,y:150,w:80,h:110,a:['src']},{id:'rs',x:160,y:50,w:100,h:50,a:['res'],cap:'Rs',cy:42},{id:'xls',x:300,y:50,w:100,h:50,a:['jx'],cap:'jXls',cy:42},{id:'xm',x:450,y:170,w:70,h:110,a:['jx'],cap:'jXm',cx:528,cy:230},{id:'xlr',x:580,y:50,w:100,h:50,a:['jx'],cap:"jX'lr",cy:42},{id:'rr',x:800,y:170,w:80,h:110,a:['vr'],cap:"R'r/s",cx:888,cy:230}],
+wires:[{id:'a',k:'e',p:[[80,150],[80,75],[160,75]],n:['src','rs'],l:[90,125]},{id:'b',k:'e',p:[[260,75],[300,75]],n:['rs','xls']},{id:'c',k:'e',p:[[400,75],[580,75]],n:['xls','xlr']},{id:'m',k:'e',p:[[485,75],[485,170]],n:['xls','xm'],l:[495,130]},{id:'d',k:'e',p:[[680,75],[840,75],[840,170]],n:['xlr','rr'],l:[690,100]},{id:'r',k:'n',p:[[840,280],[840,390],[80,390],[80,260]],n:['rr','src']},{id:'mb',k:'n',p:[[485,280],[485,390]],n:['xm']}],
+ov:'<circle class="node" cx="485" cy="75" r="4.5"/><circle class="node" cx="485" cy="390" r="4.5"/>',
+P:[{h:'Supply and operating point'},{k:'vl',l:'Line voltage',min:100,max:440,st:5,v:400,u:'V'},{k:'f',l:'Frequency',min:10,max:60,st:1,v:50,u:'Hz'},{k:'po',l:'Poles',o:['2','4','6'],v:1},{k:'s',l:'Slip',min:0.5,max:100,st:0.5,v:3,u:'%'},
+ {h:'Equivalent circuit'},{k:'rs',l:'Rs',min:0.05,max:1,st:0.01,v:0.2,u:'Ω'},{k:'rr',l:"R'r",min:0.05,max:1,st:0.01,v:0.18,u:'Ω'},{k:'xls',l:'Xls',min:0.1,max:2,st:0.05,v:0.5,u:'Ω'},{k:'xlr',l:"X'lr",min:0.1,max:2,st:0.05,v:0.6,u:'Ω'},{k:'xm',l:'Xm',min:5,max:40,st:0.5,v:18,u:'Ω'}],
+init:()=>({t:0,hist:[]}),
+step(st,P,dt){st.t+=dt},
+tmax(P){let b={T:-1e9,s:0};for(let i=1;i<=400;i++){const s=i/400,r=imCalc(P,s);if(r.T>b.T)b={T:r.T,s}}return b},
+view(st,P){const s=P.s/100,r=imCalc(P,s),m=this.tmax(P),g=running?1:0;
+ return{stats:[['Synchronous speed',f(r.Ns,0),'r/min'],['Rotor speed',f(r.Nr,0),'r/min',1],['Stator current',f(r.Is,1),'A',1],['Rotor current',f(r.Ir,1),'A'],['Power factor',f(r.pf,3),''],['Torque',f(r.T,1),'N·m',1],['Air-gap power',f(r.Pag/1000,2),'kW'],['Output power',f(r.Pm/1000,2),'kW'],['Efficiency',f(r.Pm/r.Pin*100,1),'%'],['s at T_max',f(m.s*100,1),'%'],['T_max',f(m.T,0),'N·m',2]],
+ flows:{a:g*.7,b:g*.7,c:g*.7,d:g*.6,m:g*.3,r:g*.7,mb:g*.3},wl:{a:'I_s = '+f(r.Is,1)+' A',d:"I'_r = "+f(r.Ir,1)+' A',m:'I_m = '+f(r.Im,1)+' A'},cap:`P_ag = ${f(r.Pag/1000,2)} kW → P_mech = ${f(r.Pm/1000,2)} kW, T = ${f(r.T,0)} N·m (stator-referred, rotational losses neglected).`}},
+charts:[{t:'Torque–speed characteristic (motoring and generating)',xl:'r/min',yl:'N·m',d:(st,P)=>{const pts=[];for(let i=0;i<=300;i++){const s=-0.5+1.5*i/300;if(Math.abs(s)<1e-3)continue;const r=imCalc(P,s);pts.push([r.Nr,r.T])}return[{l:'T_e',c:COL[0],pts}]},mk:(st,P)=>{const r=imCalc(P,P.s/100);return[r.Nr,r.T]}},
+ {t:'Stator current and power factor vs speed',xl:'r/min',yl:'A, PF×100',d:(st,P)=>{const a=[],b=[];for(let i=1;i<=200;i++){const s=i/200,r=imCalc(P,s);a.push([r.Nr,r.Is]);b.push([r.Nr,r.pf*100])}return[{l:'I_s (A)',c:COL[2],pts:a},{l:'PF × 100',c:COL[1],pts:b}]}}],
+static:1,
+proc:['Place the AC source on the left, Rs and jXls in the stator branch, jXm as the shunt (magnetising) branch, jX\'lr in the rotor branch, and the load resistor R\'r/s at the right.','Leave out the capacitor and the diode.','Press Start to energise the circuit; move the slip slider and watch the operating point travel along the torque–speed curve.','Record torque, current, PF and efficiency at s = 1, 3, 5, 10 and 100 %.'],
+th:`<h3>Per-phase model</h3><p>The induction motor is analysed like a transformer with a rotating secondary. Stator resistance and leakage reactance are in series with the supply; the magnetising reactance draws the flux-producing current; the rotor branch, referred to the stator, contains the rotor leakage reactance and the slip-dependent resistance R'r/s that represents both rotor copper loss and mechanical output.</p><h3>Torque–speed curve</h3><p>At small slip torque rises almost linearly with slip; it peaks at the breakdown torque and then falls towards standstill, where the starting current is high and the power factor poor. Negative slip gives generating operation.</p>`,
+ma:`<div class="eq">Z = Rs + jXls + jXm ‖ (R'r/s + jX'lr)
+I_s = V_ph / Z
+P_ag = 3 · |I'_r|² · R'r / s
+P_mech = (1 − s) · P_ag
+T = P_ag / ω_s ,  ω_s = 4πf / p
+N_s = 120 f / p ,  N_r = (1 − s) N_s</div>`,
+qz:[['The resistance R\'r/s represents:',['Only rotor copper loss','Rotor copper loss plus mechanical output','Iron loss','Stator loss'],1],['At standstill the slip s equals:',['0','0.5','1','−1'],2],['Negative slip means the machine is:',['Plugging','Motoring','Generating','At synchronous speed'],2]]});
+
+/* 4.1 Driver model */
+const ECE=[[0,0],[11,0],[15,15],[23,15],[28,0],[49,0],[61,32],[85,32],[96,0],[117,0],[143,50],[155,50],[163,35],[176,35],[188,0],[195,0]];
+const interp=(a,t)=>{t%=a[a.length-1][0];for(let i=1;i<a.length;i++)if(t<=a[i][0]){const[x0,y0]=a[i-1],[x1,y1]=a[i];return y0+(y1-y0)*(t-x0)/(x1-x0)}return 0};
+EX.push({code:'4.1',u:4,co:'CO-4',tags:['Drag-and-drop','Time-domain simulation'],t:'Driver Model (PI Speed Tracking)',
+aim:'To assemble a closed-loop driver model that follows a drive-cycle speed reference using accelerator and brake commands, and to tune its PI gains.',
+pal:[{t:'cyc',n:'Speed reference',s:'drive cycle',c:'y'},{t:'sum',n:'Σ',s:'error',c:'n',sh:'Σ'},{t:'pi',n:'PI driver',s:'Kp, Ki',c:'p'},{t:'acc',n:'Accelerator',s:'traction %',c:'g'},{t:'brk',n:'Brake',s:'friction %',c:'pk'},{t:'veh',n:'Vehicle',s:'longitudinal dynamics',c:'b'},
+ {t:'hys',n:'Hysteresis comparator',s:'band',c:'p',why:'A hysteresis comparator gives on/off commands; a driver model needs a proportional pedal demand, which is produced by the PI block.'},
+ {t:'bat',n:'Battery pack',s:'HV',c:'g',why:'The driver model produces pedal commands only; the battery sits inside the vehicle powertrain block, not in the driver loop.'}],
+slots:[{id:'cyc',x:30,y:50,w:150,h:70,a:['cyc']},{id:'sum',x:230,y:60,w:50,h:50,a:['sum']},{id:'pi',x:330,y:45,w:160,h:80,a:['pi']},{id:'acc',x:570,y:10,w:150,h:60,a:['acc']},{id:'brk',x:570,y:110,w:150,h:60,a:['brk']},{id:'veh',x:800,y:45,w:160,h:80,a:['veh']}],
+wires:[{id:'a',k:'s',p:[[180,85],[230,85]],n:['cyc','sum'],l:[186,75]},{id:'b',k:'s',p:[[280,85],[330,85]],n:['sum','pi']},{id:'c',k:'s',p:[[490,85],[530,85],[530,40],[570,40]],n:['pi','acc']},{id:'d',k:'s',p:[[530,85],[530,140],[570,140]],n:['pi','brk']},{id:'e',k:'m',p:[[720,40],[760,40],[760,75],[800,75]],n:['acc','veh']},{id:'g',k:'m',p:[[720,140],[760,140],[760,105],[800,105]],n:['brk','veh']},{id:'fb',k:'s',p:[[880,125],[880,200],[255,200],[255,110]],n:['veh','sum'],l:[480,192]}],
+ov:`<text class="ovb" x="216" y="80">+</text><text class="ovb" x="240" y="126">−</text><circle class="node" cx="530" cy="85" r="4"/>
+<rect x="0" y="390" width="1000" height="50" fill="light-dark(#e2e8f0,#1e293b)"/><line id="lane" x1="0" y1="414" x2="1000" y2="414" stroke="light-dark(#fff,#94a3b8)" stroke-width="4" stroke-dasharray="40 30"/>
+<g transform="translate(430,320)"><path d="M10 52 Q14 30 40 26 L70 8 Q90 0 120 6 L150 26 Q178 30 182 52 Z" fill="#2563eb"/><path d="M78 12 L118 10 L138 26 L74 26 Z" fill="light-dark(#bfdbfe,#93c5fd)"/>
+<g id="w1" transform="translate(48,54)"><circle r="16" fill="#0f172a"/><circle r="7" fill="#cbd5e1"/><line x1="-7" y1="0" x2="7" y2="0" stroke="#0f172a" stroke-width="2"/></g>
+<g id="w2" transform="translate(146,54)"><circle r="16" fill="#0f172a"/><circle r="7" fill="#cbd5e1"/><line x1="-7" y1="0" x2="7" y2="0" stroke="#0f172a" stroke-width="2"/></g></g>
+<text id="spd" class="ovb" x="520" y="300" text-anchor="middle" style="font-size:22px">0.0 km/h</text>`,
+P:[{h:'Reference'},{k:'cy',l:'Reference cycle',o:['ECE-15 urban (195 s)','Step 0 → 60 km/h','Sine 20–80 km/h'],v:0,re:1},{h:'PI driver'},{k:'kp',l:'Kp (per km/h)',min:0.01,max:1,st:0.01,v:0.2,u:''},{k:'ki',l:'Ki (per km/h·s)',min:0,max:0.5,st:0.01,v:0.05,u:''},{h:'Vehicle'},{k:'m',l:'Vehicle mass',min:800,max:2500,st:50,v:1500,u:'kg'}],
+init:()=>({t:0,v:0,ig:0,acc:0,brk:0,x:0,E:0,se:0,n:0,mx:0,hist:[]}),
+ref(t,P){return P.cy==0?interp(ECE,t):P.cy==1?(t%60<5?0:60):50+30*Math.sin(2*Math.PI*t/40)},
+step(st,P,dt){const h=0.01,n=Math.ceil(dt/h);for(let j=0;j<n;j++){st.t+=h;const vr=this.ref(st.t,P),vk=st.v*3.6,e=vr-vk;st.ig+=e*h;let u=P.kp*e+P.ki*st.ig;if(Math.abs(u)>1){st.ig-=e*h;u=cl(u,-1,1)}
+ st.acc=Math.max(u,0);st.brk=Math.max(-u,0);const Fr=0.5*1.2*0.3*2.3*st.v*st.v+(st.v>0.05?P.m*9.81*0.01:0),Ft=st.acc*P.m*3,Fb=st.v>0.01?st.brk*P.m*7:0;
+ st.v=Math.max(0,st.v+h*(Ft-Fb-Fr)/P.m);st.x+=st.v*h;st.E+=Ft*st.v*h/0.85/3600;st.se+=e*e;st.n++;st.mx=Math.max(st.mx,Math.abs(e));
+ if(!st.lp||st.t-st.lp>=0.25){st.lp=st.t;push(st,{t:st.t,vr,v:st.v*3.6,a:st.acc*100,b:-st.brk*100},900)}}},
+view(st,P){const vr=this.ref(st.t,P),v=st.v*3.6,g=running?.5:0;
+ return{stats:[['Reference speed',f(vr,1),'km/h'],['Actual speed',f(v,1),'km/h',1],['Speed error',f(vr-v,2),'km/h'],['RMS error',f(Math.sqrt(st.se/(st.n||1)),2),'km/h',1],['Max error',f(st.mx,2),'km/h'],['Accelerator',f(st.acc*100,0),'%'],['Brake',f(st.brk*100,0),'%'],['Distance',f(st.x/1000,3),'km'],['Consumption',st.x>50?f(st.E/(st.x/1000),0):'–','Wh/km']],
+ flows:{a:g,b:g,c:st.acc&&running?.6:0,d:st.brk&&running?.6:0,e:st.acc&&running?.6:0,g:st.brk&&running?.6:0,fb:g},wl:{a:f(vr,1)+' km/h',fb:'speed feedback '+f(v,1)+' km/h'},cap:'Positive PI output drives the accelerator (up to 0.3 g); negative output applies the brake (up to 0.7 g).'}},
+ovu(st,svg){const v=st.v*3.6,lane=svg.querySelector('#lane'),sp=svg.querySelector('#spd');if(lane)lane.style.strokeDashoffset=String(-(st.x*12)%70);if(sp)sp.textContent=f(v,1)+' km/h';const a=(st.x/0.3*57.3)%360;['#w1','#w2'].forEach((id,i)=>{const w=svg.querySelector(id);if(w)w.setAttribute('transform',`translate(${i?146:48},54) rotate(${a})`)})},
+charts:[{t:'Reference and actual speed',xl:'s',yl:'km/h',d:st=>ts(st,[['v_ref','vr',COL[1]],['v','v',COL[0]]])},{t:'Accelerator (+) and brake (−) demand',xl:'s',yl:'%',d:st=>ts(st,[['accelerator','a',COL[5]],['brake','b',COL[2]]])}],
+proc:['Assemble the loop: speed reference → Σ → PI driver, split into accelerator and brake, both feeding the vehicle; route speed feedback to the negative input of Σ.','Leave out the hysteresis comparator and the battery pack.','Press Start with the ECE-15 cycle and note the RMS error.','Increase Kp to 0.5 and Ki to 0.15; compare RMS error, overshoot and pedal activity.'],
+th:`<h3>Forward-looking simulation</h3><p>In a forward-looking model a driver block compares the target speed from a drive cycle with the actual vehicle speed and produces pedal commands, just as a human driver would. The powertrain and vehicle then respond to those commands, so limits such as maximum tractive force are respected naturally.</p><h3>PI driver</h3><p>The proportional term reacts to the present speed error and the integral term removes the steady-state error (for example on a constant-speed segment where road load must be balanced). Anti-windup stops the integrator growing while the pedal is saturated.</p>`,
+ma:`<div class="eq">e = v_ref − v
+u = Kp · e + Ki · ∫ e dt ,  u ∈ [−1, 1]
+accelerator = max(u, 0) ,  brake = max(−u, 0)
+m dv/dt = F_t − F_b − ½ ρ C_d A v² − m g C_rr
+F_t = accel · 0.3 m g ,  F_b = brake · 0.7 m g</div>`,
+qz:[['What does the integral term of the PI driver remove?',['Overshoot','Steady-state speed error','Noise','Braking'],1],['A forward-looking model computes:',['Required wheel force from the cycle directly','Vehicle response to driver commands','Battery chemistry','Gear ratio'],1],['Anti-windup is needed because:',['The vehicle is too heavy','The pedal command saturates at 0–100 %','Kp is too small','The cycle repeats'],1]]});
+
+/* ---------- state ---------- */
+const PAL={};let cur=null,P={},placed={},st=null,running=false,assembled=false,valid=null,checked=false,hint=null,selPal=null,attempts=0,assisted=false,speed=1,rec=[],tab='exp',last=0,lastStats=0,lastCh=0,offs={},justDragged=false,drag=null,dirty=false;
+const slotsOf=()=>typeof cur.slots=='function'?cur.slots(P):cur.slots;
+const wiresOf=()=>typeof cur.wires=='function'?cur.wires(P):cur.wires;
+const eid=e=>'exp-'+e.code.replace('.','-');
+
+/* ---------- sidebar ---------- */
+function renderSide(q=''){q=q.toLowerCase();$('#units').innerHTML=UNITS.map(u=>{const ex=EX.filter(e=>e.u==u.n&&(!q||e.t.toLowerCase().includes(q)||e.code.includes(q)));if(q&&!ex.length)return'';const done=EX.filter(e=>e.u==u.n&&prog.done[e.code]).length,all=EX.filter(e=>e.u==u.n).length;
+ return`<div class="unit"><div class="uhd"><span class="unum" style="background:${u.c}">${u.n}</span><span>Unit ${u.n} – ${esc(u.t)}</span><span class="ucnt">${done}/${all}</span></div><ul class="elist">${ex.map(e=>`<li><a href="#${eid(e)}" class="${cur===e?'act':''}"><span class="n">${e.code}</span><span>${esc(e.t)}</span>${prog.done[e.code]?'<span class="ok">✓</span>':''}</a></li>`).join('')}</ul></div>`}).join('')||'<p style="padding:8px;color:var(--mut)">No experiments match.</p>'}
+
+/* ---------- home / about ---------- */
+function showHome(units){stopLoop();cur=null;renderSide();setNav(units?'units':'home');const done=EX.filter(e=>prog.done[e.code]).length;
+ $('#main').innerHTML=`${units?'':`<section class="hero"><div><h2>Build it first, then simulate it.</h2><p>Every experiment starts as an empty schematic. Drag the right components from the palette onto the board; the lab checks each connection and explains mistakes. Once the circuit is verified, the live simulation, readouts and graphs unlock.</p>
+ <div class="nums"><div><b>${EX.length}</b><span>drag-and-drop experiments</span></div><div><b>${UNITS.length}</b><span>course units</span></div><div><b>${done}</b><span>completed in this browser</span></div></div>
+ <p style="margin-top:18px"><a class="btn go" href="#exp-1-1" style="text-decoration:none">Start with experiment 1.1</a></p></div>
+ <svg viewBox="0 0 420 220" aria-hidden="true"><g fill="none" stroke-width="3" stroke-linejoin="round"><path d="M110 110H160M260 110H310" stroke="#5eead4"/><path d="M60 140V190H210" stroke="#5eead4"/></g>
+ <rect x="10" y="80" width="100" height="60" rx="10" fill="#16a34a33" stroke="#4ade80" stroke-width="2"/><text x="60" y="115" fill="#fff" text-anchor="middle" font-size="15" font-weight="600">Battery</text>
+ <rect x="160" y="80" width="100" height="60" rx="10" fill="#ea580c33" stroke="#fb923c" stroke-width="2"/><text x="210" y="115" fill="#fff" text-anchor="middle" font-size="15" font-weight="600">Inverter</text>
+ <rect x="310" y="80" width="100" height="60" rx="10" fill="#ffffff10" stroke="#fff8" stroke-width="2" stroke-dasharray="6 5"/><text x="360" y="115" fill="#d5e2f5" text-anchor="middle" font-size="14">drop here</text>
+ <rect x="210" y="165" width="100" height="50" rx="10" fill="#ffffff10" stroke="#fff8" stroke-width="2" stroke-dasharray="6 5"/>
+ <g transform="translate(300,20) rotate(-6)"><rect width="110" height="44" rx="9" fill="#0d948855" stroke="#5eead4" stroke-width="2"/><text x="55" y="28" fill="#fff" text-anchor="middle" font-size="15" font-weight="600">Motor</text></g>
+ <path d="M355 66 360 78" stroke="#fff" stroke-width="2"/></svg></section>
+ <div class="how"><div class="card"><b>1 · Assemble</b><p>Drag components onto the dashed positions, or tap a component then tap a position. Distractor parts are included on purpose.</p></div><div class="card"><b>2 · Verify</b><p>A full board is checked automatically. Wrong parts turn red with the reason; Hint shows one expected part.</p></div><div class="card"><b>3 · Simulate</b><p>Start the model, vary parameters, watch power flow along the wires and record observations.</p></div><div class="card"><b>4 · Assess</b><p>Read the theory and derivations, then answer the viva questions. Progress is kept in this browser.</p></div></div>`}
+ <h2 style="margin:26px 0 0;font-size:22px">All units</h2><div class="ugrid">${UNITS.map(u=>`<div class="card uc"><h3><span class="unum" style="background:${u.c}">${u.n}</span>${esc(u.t)}</h3>${EX.filter(e=>e.u==u.n).map(e=>`<a href="#${eid(e)}"><span class="n">${e.code}</span><span>${esc(e.t)}</span>${prog.done[e.code]?'<span style="margin-left:auto;color:var(--green)">✓</span>':''}</a>`).join('')}</div>`).join('')}</div>`}
+function showAbout(){stopLoop();cur=null;renderSide();setNav('about');
+ $('#main').innerHTML=`<h1 style="font-size:28px;margin:0 0 16px">About the laboratory</h1><div class="about"><div class="card"><h3>Course</h3><p>Electric Vehicle System Engineering. The laboratory covers the four units of the syllabus with drag-and-drop experiments: students assemble each system from components before the simulation runs.</p><h3>Course outcomes</h3><ul><li>CO-1: Describe the configuration of a typical electric vehicle and develop basic schemes.</li><li>CO-2: Choose energy storage systems for vehicle applications and model their behaviour.</li><li>CO-3: Analyse power electronic converters and electric drive trains.</li><li>CO-4: Model and simulate vehicle control strategies.</li></ul></div>
+ <div class="card"><h3>How the laboratory works</h3><ul><li>Runs entirely in the browser; nothing to install.</li><li>Every board has fixed positions, accepted components and distractors. A full board is verified automatically; assembly attempts and assisted (auto-assembled) runs are noted in the report.</li><li>All values are computed live from the equations shown in each Mathematical Analysis tab; nothing is random.</li><li>Progress, bookmarks and viva scores are stored in this browser only.</li></ul><h3>Technology</h3><p>HTML5, CSS3 and plain JavaScript; SVG for the drag-and-drop boards and a canvas plotting routine for graphs.</p></div>
+ <div class="card" style="grid-column:1/-1"><h3>Modelling assumptions</h3><ul><li>Powertrain efficiencies are constant per stage; regenerative braking returns a set fraction of braking power.</li><li>Inverter: ideal switches, sinusoidal PWM with a symmetric triangular carrier, star-connected R-L load.</li><li>Battery: tabulated-shape OCV curves (illustrative NMC and LFP), lumped resistance; 2-RC model integrated exactly for constant current per step.</li><li>Hysteresis control: one half-bridge phase with sinusoidal back-EMF.</li><li>Induction motor: steady-state per-phase circuit, core and rotational losses neglected.</li><li>Driver model: longitudinal dynamics with ρ = 1.2 kg/m³, C_d = 0.30, A = 2.3 m², C_rr = 0.010.</li></ul></div></div>`}
+function setNav(n){$$('#nav a').forEach(a=>a.classList.toggle('act',a.dataset.n==n))}
+
+/* ---------- experiment page ---------- */
+function openExp(e){stopLoop();cur=e;PAL&&Object.keys(PAL).forEach(k=>delete PAL[k]);e.pal.forEach(c=>PAL[c.t]=c);
+ P={};e.P.forEach(p=>{if(p.k)P[p.k]=p.v});placed={};assembled=false;valid=null;checked=false;hint=null;selPal=null;attempts=0;assisted=false;rec=[];offs={};tab='exp';st=e.init(P);
+ renderSide();setNav('exp');const u=UNITS[e.u-1];
+ $('#main').innerHTML=`<div class="crumb"><a href="#units">All units</a> / Unit ${u.n}: ${esc(u.t)} / Experiment ${e.code}</div>
+ <div class="ehead"><div><h1><span class="code">${e.code}</span>${esc(e.t)}</h1><div class="chips"><span class="chip">${e.co}</span>${e.tags.map(t=>`<span class="chip">${t}</span>`).join('')}<span class="chip g">Mapped to unit notes</span></div></div>
+ <div class="eact"><button class="btn" id="bBm"></button><button class="btn" id="bDone"></button></div></div>
+ <div class="tabs" role="tablist">${[['exp','Experiment'],['proc','Aim & Procedure'],['th','Theory'],['ma','Mathematical Analysis'],['obs','Observations & Result'],['qz','Questions & Viva']].map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${k=='exp'}">${l}</button>`).join('')}</div>
+ <div id="tabBody"></div>`;
+ $$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;$$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));renderTab()});
+ $('#bBm').onclick=()=>{prog.bm[e.code]=!prog.bm[e.code];save();headBtns()};
+ $('#bDone').onclick=()=>{prog.done[e.code]=!prog.done[e.code];save();headBtns();renderSide()};
+ headBtns();renderTab();window.scrollTo(0,0);$('#side').classList.remove('open')}
+function headBtns(){const b=$('#bBm'),d=$('#bDone');if(!b)return;b.textContent=(prog.bm[cur.code]?'★ Bookmarked':'☆ Bookmark');b.classList.toggle('on',!!prog.bm[cur.code]);d.textContent=prog.done[cur.code]?'✓ Completed':'Mark completed';d.classList.toggle('on',!!prog.done[cur.code])}
+
+function renderTab(){const b=$('#tabBody');if(tab!='exp'){running=false}
+ if(tab=='exp'){b.innerHTML=`<div class="card bar" id="bar">
+  <button class="btn" id="bRun"></button><button class="btn" id="bStop">■ Stop</button><button class="btn" id="bReset" title="Restore default parameters">↺ Reset</button>
+  <label>Sim speed <select id="spd">${[0.25,0.5,1,2,5,10].map(s=>`<option value="${s}" ${s==speed?'selected':''}>${s}×</option>`).join('')}</select></label><span class="sep"></span>
+  <button class="btn" id="bCheck">✓ Check</button><button class="btn" id="bHint">? Hint</button><button class="btn" id="bAuto">Auto-assemble</button>${cur.fill?'<button class="btn" id="bFill">Fill cells</button>':''}<button class="btn" id="bClear">Clear board</button><span class="sep"></span>
+  <button class="btn" id="bRec">● Record</button><button class="btn" id="bRep">Report</button><span class="clock" id="clk">t = 0.00 s</span></div>
+  <div id="msg" class="msg info"></div>
+  <div class="egrid"><div class="card params" id="params"></div>
+  <div class="card stage"><div class="pal-h"><b>Component palette</b><span>Drag onto the board, or tap a component and then tap a position. Tap a placed part to remove it.</span></div><div class="pal" id="pal"></div>
+  <div class="board"><svg id="bd" viewBox="0 0 1000 440" role="img" aria-label="Assembly board"></svg></div><div class="boardcap"><span id="cap"></span><span id="cnt"></span></div></div></div>
+  <div class="stats" id="stats"></div><div class="charts" id="charts"></div>`;
+  renderParams();renderPal();renderBoard();renderCharts();bindBar();updateRunBtn();setMsg();updateLive(true);startLoop()}
+ else if(tab=='proc')b.innerHTML=`<div class="card prose"><h3>Aim</h3><p>${cur.aim}</p><h3>Procedure</h3><ol>${cur.proc.map(p=>`<li>${esc(p)}</li>`).join('')}<li>Use Record to log readings, then open Observations &amp; Result to copy the table.</li><li>Answer the viva questions and mark the experiment as completed.</li></ol><h3>Components provided</h3><p>${cur.pal.map(c=>esc(c.n)).join(', ')}. Not every component belongs in the circuit.</p></div>`;
+ else if(tab=='th')b.innerHTML=`<div class="card prose">${cur.th}</div>`;
+ else if(tab=='ma')b.innerHTML=`<div class="card prose">${cur.ma}</div>`;
+ else if(tab=='obs')renderObs();
+ else if(tab=='qz')renderQuiz()}
+
+function renderParams(){$('#params').innerHTML=cur.P.map(p=>p.h?`<h4>${p.h}</h4>`:p.o?`<div class="prm"><div class="r"><span>${p.l}</span></div><select data-k="${p.k}">${p.o.map((o,i)=>`<option value="${i}" ${P[p.k]==i?'selected':''}>${o}</option>`).join('')}</select></div>`:
+ `<div class="prm"><div class="r"><label for="p_${p.k}">${p.l}</label><b id="v_${p.k}">${fmtP(p,P[p.k])}</b></div><input id="p_${p.k}" type="range" data-k="${p.k}" min="${p.min}" max="${p.max}" step="${p.st}" value="${P[p.k]}"></div>`).join('')+`<button class="btn" id="bDef" style="width:100%">Restore default parameters</button>`;
+ $$('#params [data-k]').forEach(el=>el.oninput=()=>{const k=el.dataset.k,p=cur.P.find(x=>x.k==k);P[k]=+el.value;if(!p.o)$('#v_'+k).textContent=fmtP(p,P[k]);
+  if(p.re){st=cur.init(P);offs={};if(typeof cur.slots=='function'){const ids=new Set(slotsOf().map(s=>s.id));Object.keys(placed).forEach(i=>{if(!ids.has(i))delete placed[i]});evaluate(true);renderBoard()}}updateLive(true);drawCharts()});
+ $('#bDef').onclick=()=>{cur.P.forEach(p=>{if(p.k)P[p.k]=p.v});st=cur.init(P);renderParams();if(typeof cur.slots=='function'){evaluate(true);renderBoard()}updateLive(true);drawCharts()}}
+const fmtP=(p,v)=>{const d=p.st<0.01?3:p.st<0.1?2:p.st<1?1:0;return v.toFixed(d)+(p.u?' '+p.u:'')};
+
+function renderPal(){$('#pal').innerHTML=cur.pal.map(c=>`<button class="pc c-${c.c}${selPal==c.t?' sel':''}" data-t="${c.t}" aria-pressed="${selPal==c.t}">${esc(c.n)}<small>${esc(c.s)}</small></button>`).join('');
+ $$('#pal .pc').forEach(b=>{b.onpointerdown=e=>beginDrag(e,b.dataset.t,null);b.onclick=()=>{if(justDragged)return;selPal=selPal==b.dataset.t?null:b.dataset.t;renderPal();if(selPal)setMsg('info',`Selected <b>${esc(PAL[selPal].n)}</b> — tap a position on the board to place it.`)}})}
+
+function slotSVG(s){const t=placed[s.id],c=t&&PAL[t],v=valid&&valid.ok[s.id],small=s.w<=110||s.h<=50;
+ const cls=['slot',t?'full c-'+c.c:'',v===false&&(checked||valid.filled)?'bad':'',v===true&&assembled?'good':'',hint==s.id?'hint':''].join(' ');
+ const cx=s.x+s.w/2,cy=s.y+s.h/2;let inner;
+ if(t)inner=small?`<text class="nm" x="${cx}" y="${cy+5}" style="font-size:${(c.sh||c.n).length>4?12:15}px">${esc(c.sh||c.n)}</text>`:`<text class="nm" x="${cx}" y="${cy-2}">${esc(c.n)}</text><text class="sb" x="${cx}" y="${cy+16}">${esc(c.s)}</text>`;
+ else inner=`<text class="ph" x="${cx}" y="${cy+(small?5:-2)}" style="font-size:${small?18:13}px">${small?'+':'Drop component'}</text>${small?'':`<text class="ph" x="${cx}" y="${cy+16}" style="font-size:20px">+</text>`}`;
+ const capt=s.cap?`<text class="scap" x="${s.cx??s.x+s.w+6}" y="${s.cy??s.y+16}" text-anchor="${s.cx||s.cy?'start':'start'}">${esc(s.cap)}</text>`:'';
+ const ht=hint==s.id?`<text class="hintt" x="${cx}" y="${s.y+s.h+16}">${esc(PAL[s.a[0]].n)}</text>`:'';
+ return`<g class="${cls}" data-slot="${s.id}" tabindex="0" role="button" aria-label="${t?esc(c.n)+' placed':'Empty position'}${s.cap?' '+esc(s.cap):''}"><rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="10"/>${inner}</g>${capt}${ht}`}
+function renderBoard(){const S=slotsOf(),W=wiresOf(),svg=$('#bd');if(!svg)return;const corr=id=>valid&&valid.ok[id]===true;
+ svg.innerHTML=`<g>${W.map(w=>{const d='M'+w.p.map(p=>p.join(' ')).join(' L');const live=w.n.length?w.n.every(corr):assembled;return`<path class="w k-${w.k}${live?' live':''}" d="${d}"/><path class="fl" data-w="${w.id}" data-live="${live?1:0}" d="${d}"/>`}).join('')}</g>
+ <g>${cur.ov||''}</g><g>${S.map(slotSVG).join('')}</g><g>${W.filter(w=>w.l).map(w=>`<text class="wlab" data-wl="${w.id}" x="${w.l[0]}" y="${w.l[1]}"></text>`).join('')}</g>`;
+ const n=S.filter(s=>placed[s.id]).length;$('#cnt').textContent=`${n} of ${S.length} positions filled`}
+
+/* ---------- drag & drop ---------- */
+function beginDrag(e,type,from){if(e.button>0)return;drag={type,from,x0:e.clientX,y0:e.clientY,moved:false,el:null,over:null};window.addEventListener('pointermove',onMove);window.addEventListener('pointerup',onUp,{once:true});window.addEventListener('pointercancel',onUp,{once:true})}
+function slotAt(x,y){const el=document.elementFromPoint(x,y),g=el&&el.closest?el.closest('[data-slot]'):null;return g?g.dataset.slot:null}
+function onMove(e){if(!drag)return;if(!drag.moved){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6)return;drag.moved=true;const c=PAL[drag.type],g=document.createElement('div');g.className='ghost c-'+c.c;g.textContent=c.n;document.body.appendChild(g);drag.el=g;document.body.classList.add('dragging')}
+ e.preventDefault();drag.el.style.transform=`translate(${e.clientX+10}px,${e.clientY+10}px)`;const s=slotAt(e.clientX,e.clientY);if(s!==drag.over){$$('.slot.over').forEach(x=>x.classList.remove('over'));if(s){const g=document.querySelector(`[data-slot="${s}"]`);g&&g.classList.add('over')}drag.over=s}}
+function onUp(e){window.removeEventListener('pointermove',onMove);const d=drag;drag=null;if(!d)return;document.body.classList.remove('dragging');if(d.el)d.el.remove();$$('.slot.over').forEach(x=>x.classList.remove('over'));if(!d.moved)return;
+ justDragged=true;setTimeout(()=>justDragged=false,0);const sid=slotAt(e.clientX,e.clientY);if(sid)place(sid,d.type,d.from);else if(d.from)removeSlot(d.from)}
+function place(sid,type,from){if(from===sid)return;if(from){const prev=placed[sid];placed[sid]=type;if(prev)placed[from]=prev;else delete placed[from]}else placed[sid]=type;if(hint==sid)hint=null;changed()}
+function removeSlot(sid){const t=placed[sid];delete placed[sid];changed();setMsg('info',`Removed <b>${esc(PAL[t].n)}</b>. Drag it back from the palette when ready.`)}
+function changed(){if(running){running=false}if(assembled){st=cur.init(P);offs={}}assembled=false;evaluate();renderBoard();updateRunBtn();updateLive(true);drawCharts()}
+function evaluate(silent){const S=slotsOf(),ok={},msgs=[];S.forEach(s=>{const t=placed[s.id];ok[s.id]=t?s.a.includes(t):null});if(cur.validate)cur.validate(placed,S,ok,msgs);
+ const filled=S.every(s=>placed[s.id]),all=S.every(s=>ok[s.id]===true);valid={ok,filled,all,msgs};
+ if(filled){if(!silent)attempts++;if(all){assembled=true;if(!silent)setMsg('ok',`<b>Assembly verified.</b> All ${S.length} components are correctly connected — press <b>Start</b> to run the simulation.`)}
+  else{const bad=S.filter(s=>ok[s.id]===false);const why=[...new Set(bad.map(s=>{const c=PAL[placed[s.id]];return c.why||`<b>${esc(c.n)}</b> does not belong ${s.cap?'at '+esc(s.cap):'in this position'}.`}).concat(msgs))];
+   if(!silent)setMsg('err',`<b>${bad.length} position${bad.length>1?'s are':' is'} wrong</b> (marked red). Drag the part off the board or onto another position.<ul>${why.map(w=>`<li>${w}</li>`).join('')}</ul>`)}}
+ else if(!silent)setMsg('info',`${S.filter(s=>placed[s.id]).length} of ${S.length} positions filled. The board is checked automatically when every position is filled.`)}
+function setMsg(k,h){const m=$('#msg');if(!m)return;if(!k){k='info';h=`<b>Step 1:</b> assemble the ${cur.code=='2.1'?'pack':'system'} by dragging components from the palette onto the dashed positions. Some palette parts are distractors.`}m.className='msg '+k;m.innerHTML=h}
+
+/* ---------- toolbar ---------- */
+function bindBar(){$('#bRun').onclick=()=>{if(!assembled){setMsg('err','The simulation unlocks once the assembly is complete and verified. Fill every position, or use Hint.');return}running=!running;if(running&&st.cut){st=cur.init(P)}updateRunBtn()};
+ $('#bStop').onclick=()=>{running=false;st=cur.init(P);offs={};updateRunBtn();updateLive(true);drawCharts()};
+ $('#bReset').onclick=()=>$('#bDef').click();
+ $('#spd').onchange=e=>speed=+e.target.value;
+ $('#bCheck').onclick=()=>{checked=true;evaluate(true);renderBoard();const S=slotsOf(),bad=S.filter(s=>valid.ok[s.id]===false).length,emp=S.filter(s=>!placed[s.id]).length;
+  if(valid.all&&valid.filled)setMsg('ok','<b>Assembly verified.</b> Press Start to run the simulation.');else setMsg(bad?'err':'info',`${bad} wrong, ${emp} empty, ${S.length-bad-emp} correct.${valid.msgs.length?'<ul>'+valid.msgs.map(m=>`<li>${m}</li>`).join('')+'</ul>':''}`)};
+ $('#bHint').onclick=()=>{const s=slotsOf().find(s=>!(valid&&valid.ok[s.id]===true));if(!s){setMsg('ok','Nothing to hint: the board is already correct.');return}hint=s.id;renderBoard();setMsg('info',`Hint: the highlighted position needs <b>${esc(PAL[s.a[0]].n)}</b>.`)};
+ $('#bAuto').onclick=()=>{slotsOf().forEach(s=>{if(!(valid&&valid.ok[s.id]===true))placed[s.id]=s.a[0]});assisted=true;hint=null;changed();setMsg('ok','<b>Auto-assembled.</b> The board is complete (noted as assisted in the report). Press Start.')};
+ if(cur.fill)$('#bFill').onclick=()=>{const t=CELL[selPal]?selPal:Object.keys(placed).filter(k=>k[0]=='c').map(k=>placed[k]).find(v=>CELL[v]);if(!t){setMsg('info','Select or place one cell type first, then press Fill cells.');return}slotsOf().forEach(s=>{if(s.id[0]=='c')placed[s.id]=t});changed()};
+ $('#bClear').onclick=()=>{placed={};hint=null;checked=false;changed();setMsg()};
+ $('#bRec').onclick=()=>{if(!assembled){setMsg('err','Assemble and verify the board before recording observations.');return}const v=cur.view(st,P);rec.push({time:(cur.tf?cur.tf(st):'t = '+f(st.t,2)+' s').replace('t = ',''),vals:v.stats.map(s=>[s[0]+(s[2]?' ('+s[2]+')':''),String(s[1])])});setMsg('ok',`Observation ${rec.length} recorded. See the Observations &amp; Result tab.`)};
+ $('#bRep').onclick=showReport;
+ const bd=$('#bd');bd.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-slot]');if(g&&placed[g.dataset.slot])beginDrag(e,placed[g.dataset.slot],g.dataset.slot)});
+ const tap=id=>{if(justDragged||!id)return;if(selPal){place(id,selPal,null)}else if(placed[id])removeSlot(id)};
+ bd.addEventListener('click',e=>{const g=e.target.closest('[data-slot]');tap(g&&g.dataset.slot)});
+ bd.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){const g=e.target.closest('[data-slot]');if(g){e.preventDefault();tap(g.dataset.slot)}}})}
+function updateRunBtn(){const b=$('#bRun');if(!b)return;b.className='btn '+(running?'pause':'go');b.innerHTML=running?'❚❚ Pause':'▶ Start';b.title=assembled?'':'Complete the assembly to unlock';b.style.opacity=assembled?1:.6}
+
+/* ---------- live view ---------- */
+function updateLive(full){if(!$('#stats'))return;const v=cur.view(st,P),svg=$('#bd');
+ if(full||performance.now()-lastStats>120){lastStats=performance.now();$('#stats').innerHTML=v.stats.map(s=>`<div class="card st ${s[3]==1?'hi':s[3]==2?'wa':''}"><span title="${esc(s[0])}">${esc(s[0])}</span><b>${esc(s[1])}</b><i>${esc(s[2])}</i></div>`).join('');$('#cap').textContent=v.cap||'';$('#clk').textContent=cur.tf?cur.tf(st):'t = '+f(st.t,2)+' s'}
+ $$('#bd .fl').forEach(p=>{const id=p.dataset.w,fv=(v.flows||{})[id]||0,go=running&&assembled&&p.dataset.live=='1'&&Math.abs(fv)>0.002;p.classList.toggle('go',go)});
+ $$('#bd [data-wl]').forEach(t=>{const live=assembled;t.textContent=live?((v.wl||{})[t.dataset.wl]||''):''});
+ $$('#bd [data-slot]').forEach(g=>{const o=v.on&&g.dataset.slot in v.on&&assembled&&(running||cur.static);g.classList.toggle('on',!!(o&&v.on[g.dataset.slot]));g.classList.toggle('off',!!(o&&!v.on[g.dataset.slot]))});
+ if(cur.ovu)cur.ovu(st,svg);return v}
+function animFlows(v,dt){$$('#bd .fl.go').forEach(p=>{const id=p.dataset.w;let fv=v.flows[id];fv=Math.sign(fv)*Math.max(Math.abs(fv),0.15);offs[id]=((offs[id]||0)-fv*dt*90)%1600;p.style.strokeDashoffset=offs[id]})}
+
+/* ---------- charts ---------- */
+function renderCharts(){$('#charts').innerHTML=cur.charts.map((c,i)=>`<div class="card ch"><h5>${c.t}</h5><div class="lg" id="lg${i}"></div><div class="fig"><canvas id="cv${i}"></canvas></div></div>`).join('');
+ if(window._ro)window._ro.disconnect();window._ro=new ResizeObserver(()=>drawCharts());cur.charts.forEach((c,i)=>window._ro.observe($('#cv'+i)));drawCharts()}
+function drawCharts(){if(!cur||!$('#charts'))return;cur.charts.forEach((c,i)=>{const cv=$('#cv'+i);if(!cv)return;const ser=(cur.static||assembled)?c.d(st,P):[];const lg=$('#lg'+i);
+ lg.innerHTML=(ser.length?ser:c.d({hist:[]},P)).map(s=>`<span style="--k:${s.c}">${esc(s.l)}</span>`).join('');
+ plot(cv,ser,{xl:c.xl,yl:c.yl,mk:c.mk&&assembled?c.mk(st,P):null,empty:assembled?'Press Start to run the simulation':'Assemble the board to unlock the graph'})})}
+function nice(r){const e=Math.pow(10,Math.floor(Math.log10(r))),m=r/e;return(m<1.5?1:m<3?2:m<7?5:10)*e}
+function plot(cv,ser,o){const r=cv.getBoundingClientRect(),W=r.width,H=r.height;if(!W||!H)return;const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ const rc=v=>{const e=document.createElement('span');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c},mut=rc('--mut'),line=rc('--line');g.font='12px Inter,system-ui,sans-serif';
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;ser.forEach(s=>s.pts.forEach(([x,y])=>{if(!Number.isFinite(y))return;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}));
+ if(!Number.isFinite(x0)||x1-x0<=0){g.fillStyle=mut;g.textAlign='center';g.fillText(o.empty,W/2,H/2);return}
+ if(y1-y0<1e-9){y0-=1;y1+=1}const pad=(y1-y0)*0.08;y0-=pad;y1+=pad;const L=W<520?42:54,R=12,T=8,B=34,px=x=>L+(x-x0)/(x1-x0)*(W-L-R),py=y=>T+(y1-y)/(y1-y0)*(H-T-B);
+ const sy=nice((y1-y0)/5),sx=nice((x1-x0)/(W<520?4:7));g.strokeStyle=line;g.fillStyle=mut;g.lineWidth=1;g.textAlign='right';
+ for(let y=Math.ceil(y0/sy)*sy;y<=y1;y+=sy){const Y=py(y);g.beginPath();g.moveTo(L,Y);g.lineTo(W-R,Y);g.stroke();g.fillText(+y.toPrecision(4)+'',L-6,Y+4)}
+ g.textAlign='center';for(let x=Math.ceil(x0/sx)*sx;x<=x1;x+=sx){const X=px(x);g.beginPath();g.moveTo(X,T);g.lineTo(X,H-B);g.stroke();g.fillText(+x.toPrecision(5)+'',X,H-B+16)}
+ g.fillText(o.xl,(L+W-R)/2,H-4);g.save();g.translate(12,(T+H-B)/2);g.rotate(-Math.PI/2);g.fillText(o.yl,0,0);g.restore();
+ g.save();g.beginPath();g.rect(L,T,W-L-R,H-T-B);g.clip();ser.forEach(s=>{g.strokeStyle=s.c;g.lineWidth=s.d?1.4:2;g.setLineDash(s.d?[5,4]:[]);g.beginPath();s.pts.forEach(([x,y],i)=>{const X=px(x),Y=py(y);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()});g.setLineDash([]);
+ if(o.mk){const X=px(o.mk[0]),Y=py(o.mk[1]);g.fillStyle='#f59e0b';g.beginPath();g.arc(X,Y,5.5,0,7);g.fill();g.fillStyle=mut;g.textAlign='left';g.fillText('operating point',X+9,Y-8)}g.restore()}
+
+/* ---------- loop ---------- */
+let raf=0;function startLoop(){cancelAnimationFrame(raf);last=performance.now();const tick=now=>{raf=requestAnimationFrame(tick);const dt=Math.min(0.05,(now-last)/1000);last=now;if(!$('#bd'))return;
+ if(running&&assembled){const r=cur.step(st,P,dt*speed);if(r){running=false;updateRunBtn();setMsg('info',r)}}
+ const v=updateLive(false);if(running)animFlows(v,dt);if(running&&now-lastCh>150){lastCh=now;drawCharts()}};raf=requestAnimationFrame(tick)}
+function stopLoop(){running=false;cancelAnimationFrame(raf)}
+
+/* ---------- observations / quiz / report ---------- */
+function renderObs(){const b=$('#tabBody');if(!rec.length){b.innerHTML=`<div class="card prose"><h3>Observations</h3><p>No readings yet. On the Experiment tab, assemble the board, run the simulation and press <b>● Record</b> at each operating point you want to tabulate.</p></div>`;return}
+ const cols=rec[0].vals.map(v=>v[0]);b.innerHTML=`<div class="card prose" style="max-width:none"><h3>Observation table (${rec.length} reading${rec.length>1?'s':''})</h3><div class="scroll"><table><thead><tr><th>#</th><th>Time</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rec.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.time)}</td>${r.vals.map(v=>`<td>${esc(v[1])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" id="bCsv">Copy as CSV</button><button class="btn" id="bClr">Clear readings</button><span id="cpm" style="color:var(--mut);font-size:13px;align-self:center"></span></p><h3>Result</h3><p>The ${esc(cur.t.toLowerCase())} was assembled ${assisted?'with assistance':'by hand'} in ${attempts||1} attempt${attempts>1?'s':''}, and ${rec.length} operating point${rec.length>1?'s were':' was'} recorded. Compare the tabulated values with the expressions in the Mathematical Analysis tab.</p></div>`;
+ $('#bCsv').onclick=async()=>{const csv=['#,Time,'+cols.map(c=>'"'+c+'"').join(',')].concat(rec.map((r,i)=>[i+1,'"'+r.time+'"',...r.vals.map(v=>'"'+v[1]+'"')].join(','))).join('\n');try{await navigator.clipboard.writeText(csv);$('#cpm').textContent='Copied — paste into a spreadsheet.'}catch(e){$('#cpm').textContent='Copy was blocked by the browser; select the table and copy it instead.'}};
+ $('#bClr').onclick=()=>{rec=[];renderObs()}}
+function renderQuiz(){const b=$('#tabBody'),sc=prog.quiz[cur.code];b.innerHTML=`<div class="card prose"><h3>Questions &amp; Viva</h3>${sc!=null?`<p style="color:var(--mut)">Last score in this browser: ${sc}/${cur.qz.length}</p>`:''}${cur.qz.map((q,i)=>`<div class="q"><p>${i+1}. ${esc(q[0])}</p>${q[1].map((o,j)=>`<label id="q${i}_${j}"><input type="radio" name="q${i}" value="${j}"> ${esc(o)}</label>`).join('')}</div>`).join('')}<p style="margin-top:14px"><button class="btn pri" id="bSub">Submit answers</button> <span id="qs" style="margin-left:10px;font-weight:600"></span></p></div>`;
+ $('#bSub').onclick=()=>{let s=0;cur.qz.forEach((q,i)=>{const a=document.querySelector(`input[name=q${i}]:checked`);q[1].forEach((_,j)=>$(`#q${i}_${j}`).className='');$(`#q${i}_${q[2]}`).className='right';if(a&&+a.value==q[2])s++;else if(a)$(`#q${i}_${a.value}`).className='wrong'});prog.quiz[cur.code]=s;save();$('#qs').textContent=`Score: ${s} / ${cur.qz.length}`}}
+function showReport(){const v=cur.view(st,P);const txt=`EV VIRTUAL LAB — EXPERIMENT REPORT
+Experiment ${cur.code}: ${cur.t}   (${cur.co})
+Aim: ${cur.aim}
+
+Assembly: ${assembled?'verified':'not complete'}${assisted?' (auto-assembled / assisted)':''}; full-board checks: ${attempts}
+Simulation time: ${(cur.tf?cur.tf(st):'t = '+f(st.t,2)+' s')}
+
+Parameters
+${cur.P.filter(p=>p.k).map(p=>`  ${p.l}: ${p.o?p.o[P[p.k]]:fmtP(p,P[p.k])}`).join('\n')}
+
+Readings at report time
+${v.stats.map(s=>`  ${s[0]}: ${s[1]} ${s[2]}`).join('\n')}
+
+Recorded observations: ${rec.length}
+Viva score: ${prog.quiz[cur.code]!=null?prog.quiz[cur.code]+'/'+cur.qz.length:'not attempted'}
+Status: ${prog.done[cur.code]?'completed':'in progress'}`;
+ $('#dlgT').textContent='Report — '+cur.code;$('#dlgB').textContent=txt;$('#dlgM').textContent='';$('#dlgC').onclick=async()=>{try{await navigator.clipboard.writeText(txt);$('#dlgM').textContent='Copied.'}catch(e){$('#dlgM').textContent='Copy blocked; select the text instead.'}};$('#dlg').showModal()}
+$('#dlgX').onclick=()=>$('#dlg').close();
+
+/* ---------- routing ---------- */
+function route(){const h=location.hash.slice(1),e=EX.find(x=>eid(x)==h);if(e)openExp(e);else if(h=='about')showAbout();else showHome(h=='units')}
+window.addEventListener('hashchange',route);
+$('#srch').addEventListener('input',e=>{renderSide(e.target.value);if(e.target.value)$('#side').classList.add('open')});
+$('#srch').addEventListener('keydown',e=>{if(e.key=='Enter'){const q=e.target.value.toLowerCase(),x=EX.find(x=>x.t.toLowerCase().includes(q)||x.code.includes(q));if(x){location.hash=eid(x);e.target.value='';renderSide()}}});
+$('#menuBtn').onclick=()=>{const s=$('#side');s.classList.toggle('open');$('#menuBtn').setAttribute('aria-expanded',s.classList.contains('open'))};
+$('#units').addEventListener('click',e=>{if(e.target.closest('a'))$('#side').classList.remove('open')});
+route();
+}
+</script>
+</body>
+</html>
